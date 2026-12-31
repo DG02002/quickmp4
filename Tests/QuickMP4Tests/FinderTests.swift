@@ -85,15 +85,21 @@ struct FinderTests {
     #expect(fake.started.withLock { $0 } == ["a.mkv", "b.mkv", "c.mkv", "b.mkv"])
   }
 
-  @Test func headingLooksLikeATitle() throws {
+  @Test func linesAreEasyToRead() async throws {
+    fake.failing.withLock { $0 = ["a.mkv"] }
+    queue.add([job("a")])
+    try await wait { !queue.isBusy }
     let content = content()
     content.rebuild()
-    let heading = try #require(content.menu.items.first)
-    let label = try #require(heading.view?.subviews.first as? NSTextField)
-    #expect(label.stringValue == "QuickMP4 \(QuickMP4.version)")
-    #expect(label.textColor == .labelColor)
-    #expect(label.font?.fontDescriptor.symbolicTraits.contains(.bold) == true)
-    #expect(!heading.isEnabled)
+    let lines = content.menu.items.filter { !$0.isSeparatorItem && !$0.isEnabled }
+      .compactMap { $0.view as? MenuLine }.map(\.label.attributedStringValue)
+    #expect(
+      lines.map(\.string) == ["QuickMP4 \(QuickMP4.version)", "1 failed", "a.mkv\nIt broke."])
+    let styles = lines.map { $0.fontAttributes(in: NSRange(location: $0.length - 1, length: 1)) }
+    let colors = styles.map { $0[.foregroundColor] as? NSColor }
+    #expect(colors == [.labelColor, .secondaryLabelColor, .secondaryLabelColor])
+    let font = styles.first?[.font] as? NSFont
+    #expect(font?.fontDescriptor.symbolicTraits.contains(.bold) == true)
   }
 
   @Test func progressGrowsWhileFilesJoin() async throws {

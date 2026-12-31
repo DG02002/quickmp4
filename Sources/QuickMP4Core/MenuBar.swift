@@ -2,6 +2,31 @@ import AppKit
 import Foundation
 
 @MainActor
+final class MenuLine: NSView {
+  let label = NSTextField(labelWithString: "")
+
+  func show(_ title: String, _ subtitle: String?, isHeading: Bool) {
+    let size = NSFont.menuFont(ofSize: 0).pointSize
+    let font = isHeading ? NSFont.boldSystemFont(ofSize: size) : .menuFont(ofSize: size)
+    let color = isHeading ? NSColor.labelColor : .secondaryLabelColor
+    let text = NSMutableAttributedString(
+      string: title, attributes: [.font: font, .foregroundColor: color])
+    if let subtitle {
+      let small = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+      text.append(
+        NSAttributedString(
+          string: "\n\(subtitle)", attributes: [.font: small, .foregroundColor: color]))
+    }
+    label.attributedStringValue = text
+    label.sizeToFit()
+    let height: Double = subtitle == nil ? 24 : 36
+    label.setFrameOrigin(NSPoint(x: 14, y: (height - label.frame.height) / 2))
+    setFrameSize(NSSize(width: label.frame.width + 28, height: height))
+    if subviews.isEmpty { addSubview(label) }
+  }
+}
+
+@MainActor
 final class MenuContent: NSObject {
   enum Icon: String {
     case busy = "film"
@@ -22,8 +47,10 @@ final class MenuContent: NSObject {
     self.onClose = onClose
     super.init()
     menu.autoenablesItems = false
-    fileItem.isEnabled = false
-    progressItem.isEnabled = false
+    for item in [fileItem, progressItem] {
+      item.isEnabled = false
+      item.view = MenuLine()
+    }
   }
 
   var icon: Icon {
@@ -49,7 +76,7 @@ final class MenuContent: NSObject {
 
   func rebuild() {
     menu.removeAllItems()
-    menu.addItem(heading("QuickMP4 \(QuickMP4.version)"))
+    menu.addItem(information("QuickMP4 \(QuickMP4.version)", isHeading: true))
     if queue.isBusy { addProgress() } else { addSummary() }
     addProblems()
     menu.addItem(.separator())
@@ -89,10 +116,14 @@ final class MenuContent: NSObject {
       parts.joined(separator: ", "))
   }
 
-  private func set(_ item: NSMenuItem, _ title: String, _ subtitle: String) {
-    if item.title != title { item.title = title }
-    if item.subtitle != subtitle { item.subtitle = subtitle }
-    item.setAccessibilityLabel("\(title), \(subtitle)")
+  private func set(
+    _ item: NSMenuItem, _ title: String, _ subtitle: String?, isHeading: Bool = false
+  ) {
+    guard item.title != title || item.subtitle != subtitle else { return }
+    item.title = title
+    item.subtitle = subtitle
+    item.setAccessibilityLabel([title, subtitle].compactMap { $0 }.joined(separator: ", "))
+    (item.view as? MenuLine)?.show(title, subtitle, isHeading: isHeading)
   }
 
   private func addProgress() {
@@ -151,23 +182,13 @@ final class MenuContent: NSObject {
     if items.count > 12 { menu.addItem(information("and \(items.count - 12) more in the log")) }
   }
 
-  private func heading(_ title: String) -> NSMenuItem {
-    let label = NSTextField(labelWithString: title)
-    label.font = .boldSystemFont(ofSize: NSFont.menuFont(ofSize: 0).pointSize)
-    label.sizeToFit()
-    let view = NSView(frame: NSRect(x: 0, y: 0, width: label.frame.width + 28, height: 24))
-    label.setFrameOrigin(NSPoint(x: 14, y: (24 - label.frame.height) / 2))
-    view.addSubview(label)
-    let item = information(title)
-    item.view = view
-    return item
-  }
-
-  private func information(_ title: String, _ subtitle: String? = nil) -> NSMenuItem {
-    let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-    item.subtitle = subtitle
+  private func information(
+    _ title: String, _ subtitle: String? = nil, isHeading: Bool = false
+  ) -> NSMenuItem {
+    let item = NSMenuItem()
     item.isEnabled = false
-    item.setAccessibilityLabel([title, subtitle].compactMap { $0 }.joined(separator: ", "))
+    item.view = MenuLine()
+    set(item, title, subtitle, isHeading: isHeading)
     return item
   }
 
