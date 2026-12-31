@@ -18,6 +18,9 @@ enum FileConversion {
     let plan = try await ConversionPlanner.plan(job.source, to: job.destination, context)
     onPlan(plan)
     context.log.write(([Summary.method(plan)] + Summary.lines(plan)).joined(separator: "\n"))
+    var folders = OutputFolders()
+    defer { folders.removeEmpty() }
+    try folders.create(job.destination.deletingLastPathComponent())
     let (finished, report) = try await Converter.convert(plan, context, onProgress: onProgress)
     context.log.write("Saved \(report.destination.path(percentEncoded: false))")
     return Result(plan: finished, report: report)

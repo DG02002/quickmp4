@@ -10,6 +10,15 @@ enum Summary {
     }
   }
 
+  static func short(_ plan: ConversionPlan) -> String {
+    var parts = [video(plan.video)]
+    if !plan.audio.isEmpty { parts.append("\(plan.audio.count) audio") }
+    if !plan.subtitles.isEmpty {
+      parts.append(plan.subtitles.count == 1 ? "1 subtitle" : "\(plan.subtitles.count) subtitles")
+    }
+    return parts.joined(separator: ", ")
+  }
+
   static func lines(_ plan: ConversionPlan) -> [String] {
     var rows: [(kind: String, name: String, action: String)] = []
     rows.append(

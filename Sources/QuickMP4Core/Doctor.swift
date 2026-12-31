@@ -12,6 +12,7 @@ enum Doctor {
     var checks = [system()]
     checks += await tools()
     checks.append(textReader())
+    checks.append(quickAction())
     checks.append(logs())
     for check in checks {
       let mark = check.isGood ? terminal.styled("✓", .green) : terminal.styled("✗", .red)
@@ -61,6 +62,25 @@ enum Doctor {
     let count = RecognizeTextRequest().supportedRecognitionLanguages.count
     return Check(
       name: "Text reader", isGood: count > 0, detail: "\(count) languages for picture subtitles")
+  }
+
+  private static func quickAction() -> Check {
+    switch QuickAction().status {
+    case .missing:
+      return Check(
+        name: "Finder", isGood: true,
+        detail: "not added. To add it, run: quickmp4 --install-finder")
+    case .current:
+      let binary = StandardPaths.homebrewBinary
+      let isReady = FileManager.default.isExecutableFile(atPath: binary)
+      return Check(
+        name: "Finder", isGood: isReady,
+        detail: isReady ? "the Quick Action is ready" : "the Quick Action needs \(binary)")
+    case .different:
+      return Check(
+        name: "Finder", isGood: false,
+        detail: "an older Quick Action is installed. Run: quickmp4 --install-finder")
+    }
   }
 
   private static func logs() -> Check {

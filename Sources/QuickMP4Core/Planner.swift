@@ -36,11 +36,13 @@ enum BatchPlanner {
     case folder(URL)
   }
 
-  static func jobs(_ paths: [String], output: String?, overwrite: Bool) throws -> [FileJob] {
+  static func jobs(
+    _ paths: [String], output: String?, overwrite: Bool, reserved: [URL] = []
+  ) throws -> [FileJob] {
     let inputs = unique(paths.map { URL(filePath: $0).absoluteURL.standardizedFileURL })
     let target = try outputTarget(output, inputs)
     let items = inputs.flatMap { expand($0, target, isOnly: inputs.count == 1) }
-    return assignNames(items, overwrite: overwrite)
+    return assignNames(items, overwrite: overwrite, reserved: Set(reserved.map(key)))
   }
 
   private static func path(_ url: URL) -> String { url.path(percentEncoded: false) }
@@ -161,7 +163,9 @@ enum BatchPlanner {
     return stem + suffix
   }
 
-  private static func assignNames(_ items: [Item], overwrite: Bool) -> [FileJob] {
+  private static func assignNames(
+    _ items: [Item], overwrite: Bool, reserved: Set<String>
+  ) -> [FileJob] {
     let inputs = Set(items.compactMap { POSIX.identity(path($0.source)) })
     func isInput(_ url: URL) -> Bool {
       POSIX.identity(path(url)).map(inputs.contains) ?? false
@@ -177,7 +181,7 @@ enum BatchPlanner {
     let counts = Dictionary(
       zip(items, preferred).filter { $0.0.problem == nil }.map { (key($0.1), 1) },
       uniquingKeysWith: +)
-    var used: Set<String> = []
+    var used = reserved
     return zip(items, preferred).map { item, preferred in
       let size = POSIX.status(path(item.source)).map { Int($0.st_size) } ?? 0
       var job = FileJob(
@@ -186,8 +190,10 @@ enum BatchPlanner {
         job.action = .fail(problem)
         return job
       }
-      if item.fixedDestination == nil, counts[key(preferred), default: 0] > 1 || isInput(preferred)
-      {
+      let isTaken =
+        counts[key(preferred), default: 0] > 1 || isInput(preferred)
+        || reserved.contains(key(preferred))
+      if item.fixedDestination == nil, isTaken {
         let full = item.source.lastPathComponent
         job.destination = item.folder.appending(path: name(full, ".mp4"))
         var number = 2

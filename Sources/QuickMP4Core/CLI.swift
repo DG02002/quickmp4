@@ -8,6 +8,9 @@ struct Arguments: Equatable {
     case completions
     case version
     case help
+    case finder
+    case installFinder
+    case uninstallFinder
   }
 
   var command = Command.convert
@@ -43,6 +46,9 @@ struct Arguments: Equatable {
       case "--allow-damaged": allowDamaged = true
       case "--skip-picture-subtitles": skipPictureSubtitles = true
       case "--doctor": command = .doctor
+      case "--finder": command = .finder
+      case "--install-finder": command = .installFinder
+      case "--uninstall-finder": command = .uninstallFinder
       case "--version": command = .version
       case "-h", "--help": command = .help
       case "--completions":
@@ -58,7 +64,7 @@ struct Arguments: Equatable {
         }
       }
     }
-    if command == .convert, paths.isEmpty {
+    if command == .convert || command == .finder, paths.isEmpty {
       throw UsageError(message: "No files to convert.")
     }
   }
@@ -88,6 +94,9 @@ public enum QuickMP4Command {
                                  Don't read picture subtitles (PGS) as text
       -v, --verbose              Show every track
 
+          --install-finder       Add QuickMP4 to Finder's Quick Actions
+          --uninstall-finder     Remove the Quick Action, settings and logs
+          --finder               Convert in the menu bar instead of the terminal
           --doctor               Check that everything QuickMP4 needs is installed
           --completions zsh      Print completions for zsh
           --version              Print the version
@@ -107,6 +116,7 @@ public enum QuickMP4Command {
       Terminal.error("quickmp4: \(error.localizedDescription)\nTry: quickmp4 --help")
       exit(2)
     }
+    if parsed.command == .finder { MainActor.assumeIsolated { MenuBarApp.run(parsed.paths) } }
     let terminal = Terminal()
     let work = Task.detached { await perform(parsed, terminal) }
     let sources = [SIGINT, SIGTERM, SIGHUP].map { number in
@@ -136,7 +146,9 @@ public enum QuickMP4Command {
       terminal.line(Completions.zsh)
       return 0
     case .doctor: return await Doctor.run(terminal)
-    case .convert: break
+    case .installFinder, .uninstallFinder:
+      return changeFinder(arguments.command, terminal)
+    case .convert, .finder: break
     }
     do {
       let jobs = try BatchPlanner.jobs(
@@ -156,6 +168,21 @@ public enum QuickMP4Command {
     } catch let error as UsageError {
       Terminal.error("quickmp4: \(error.message)")
       return 2
+    } catch {
+      Terminal.error("quickmp4: \(error.localizedDescription)")
+      return 1
+    }
+  }
+
+  private static func changeFinder(
+    _ command: Arguments.Command, _ terminal: Terminal
+  ) -> Int32 {
+    do {
+      let action = QuickAction()
+      let messages = try command == .installFinder ? action.install() : action.uninstall()
+      for message in messages { terminal.line(message) }
+      QuickAction.refreshServices()
+      return 0
     } catch {
       Terminal.error("quickmp4: \(error.localizedDescription)")
       return 1
@@ -223,8 +250,6 @@ private struct BatchConversion {
       options: [.idleSystemSleepDisabled, .userInitiated], reason: "Converting videos")
     defer { ProcessInfo.processInfo.endActivity(activity) }
     let meter = BatchMeter(jobs, terminal)
-    var folders = OutputFolders()
-    defer { folders.removeEmpty() }
     var saved = 0
     var skipped = 0
     var failed = 0
@@ -244,7 +269,6 @@ private struct BatchConversion {
         do {
           let clock = ContinuousClock()
           let start = clock.now
-          try folders.create(job.destination.deletingLastPathComponent())
           let result = try await FileConversion.run(
             job, context,
             onPlan: { plan in

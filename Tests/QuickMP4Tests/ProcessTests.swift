@@ -9,7 +9,9 @@ struct ProcessTests {
     let process = Process()
     let output = Pipe()
 
-    init(_ arguments: [String], tools: URL? = nil, usesTerminal: Bool = false) throws {
+    init(
+      _ arguments: [String], tools: URL? = nil, home: URL? = nil, usesTerminal: Bool = false
+    ) throws {
       let products = Bundle(for: TestFolder.self).bundleURL.deletingLastPathComponent()
       let binary = products.appending(path: "quickmp4").path(percentEncoded: false)
       process.executableURL = URL(filePath: usesTerminal ? "/usr/bin/script" : binary)
@@ -19,6 +21,9 @@ struct ProcessTests {
       environment["TERM_PROGRAM"] = "Apple_Terminal"
       if let tools {
         environment["QUICKMP4_FFMPEG_PATH"] = tools.path(percentEncoded: false)
+      }
+      if let home {
+        environment["CFFIXED_USER_HOME"] = home.path(percentEncoded: false)
       }
       process.environment = environment
       process.standardOutput = output
@@ -79,15 +84,15 @@ struct ProcessTests {
     for line in planned { #expect(real.text.contains(line)) }
   }
 
-  @Test(arguments: [SIGINT, SIGTERM]) func cancelsCleanly(_ signal: Int32) async throws {
-    let folder = try TestFolder()
-    let source = try await Self.source(folder)
+  private static func stubbornFFmpeg(
+    _ folder: TestFolder
+  ) throws -> (tools: URL, started: URL) {
     let real = try Tools.locate()
     let tools = folder.file("tools")
     try FileManager.default.createDirectory(at: tools, withIntermediateDirectories: false)
     try FileManager.default.createSymbolicLink(
       at: tools.appending(path: "ffprobe"), withDestinationURL: real.ffprobe)
-    let started = folder.file("tools/started")
+    let started = tools.appending(path: "started")
     let script = """
       #!/bin/sh
       trap '' TERM
@@ -98,22 +103,75 @@ struct ProcessTests {
     try Data(script.utf8).write(to: ffmpeg)
     try FileManager.default.setAttributes(
       [.posixPermissions: 0o755], ofItemAtPath: ffmpeg.path(percentEncoded: false))
+    return (tools, started)
+  }
+
+  private static func identifier(in file: URL) async throws -> Int32 {
+    for _ in 0..<100 {
+      let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+      if let identifier = Int32(text.trimmingCharacters(in: .whitespacesAndNewlines)) {
+        return identifier
+      }
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    throw QuickMP4Error("FFmpeg never started.")
+  }
+
+  @Test(arguments: [SIGINT, SIGTERM]) func cancelsCleanly(_ signal: Int32) async throws {
+    let folder = try TestFolder()
+    let source = try await Self.source(folder)
+    let (tools, started) = try Self.stubbornFFmpeg(folder)
     let destination = folder.file("new/deep/out.mp4").path(percentEncoded: false)
     let command = try Command(
       [source.path(percentEncoded: false), "-o", destination], tools: tools)
-    var identifier: Int32?
-    for _ in 0..<100 where identifier == nil {
-      try await Task.sleep(for: .milliseconds(50))
-      identifier = (try? String(contentsOf: started, encoding: .utf8)).flatMap {
-        Int32($0.trimmingCharacters(in: .whitespacesAndNewlines))
-      }
-    }
-    let ffmpegProcess = try #require(identifier)
+    let ffmpeg = try await Self.identifier(in: started)
     kill(command.process.processIdentifier, signal)
     let result = try await command.finish()
     #expect(result.status == 130)
-    #expect(!POSIX.processExists(ffmpegProcess))
+    #expect(!POSIX.processExists(ffmpeg))
     #expect(try folder.names() == ["a.mkv", "tools"])
+  }
+
+  @Test func convertsFoldersFromFinder() async throws {
+    let folder = try TestFolder()
+    let source = try await Self.source(folder)
+    let show = folder.file("Show 1")
+    try FileManager.default.createDirectory(at: show, withIntermediateDirectories: false)
+    try FileManager.default.moveItem(at: source, to: show.appending(path: "a.mkv"))
+    let path = show.path(percentEncoded: false)
+    let dry = try await Command(["-n", path]).finish()
+    #expect(dry.status == 0, "\(dry.text)")
+
+    let home = URL(filePath: "/tmp/quickmp4-\(UInt32.random(in: .min ... .max))")
+    defer { try? FileManager.default.removeItem(at: home) }
+    let first = try Command(["--finder", path], home: home)
+    let output = folder.file("Show 1.quickmp4/a.mp4").path(percentEncoded: false)
+    for _ in 0..<100 where !POSIX.linkExists(output) {
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    #expect(POSIX.linkExists(output))
+    let second = try await Command(["--finder", "/missing.mkv"], home: home).finish()
+    #expect(second.status == 0)
+    #expect(first.process.isRunning)
+    kill(first.process.processIdentifier, SIGTERM)
+    #expect(try await first.finish().status == 0)
+  }
+
+  @Test func quitsTheMenuBarWhileConverting() async throws {
+    let folder = try TestFolder()
+    let source = try await Self.source(folder)
+    let (tools, started) = try Self.stubbornFFmpeg(folder)
+    let home = URL(filePath: "/tmp/quickmp4-\(UInt32.random(in: .min ... .max))")
+    defer { try? FileManager.default.removeItem(at: home) }
+    let command = try Command(
+      ["--finder", source.path(percentEncoded: false)], tools: tools, home: home)
+    let ffmpeg = try await Self.identifier(in: started)
+    kill(command.process.processIdentifier, SIGTERM)
+    #expect(try await command.finish().status == 0)
+    #expect(!POSIX.processExists(ffmpeg))
+    #expect(try folder.names() == ["a.mkv", "tools"])
+    let support = home.appending(path: "Library/Application Support/QuickMP4")
+    #expect(!POSIX.linkExists(support.appending(path: "menubar.sock").path(percentEncoded: false)))
   }
 
   @Test func removesWorkspacesOfDeadRuns() async throws {

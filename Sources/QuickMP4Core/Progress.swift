@@ -17,6 +17,8 @@ struct BatchProgress: Sendable {
   private var items: [Item] = []
   private var highest = 0.0
 
+  var count: Int { items.count }
+
   mutating func add(size: Int) {
     items.append(Item(conversionWork: 0.1 + Double(size) / BatchProgress.bytesPerSecond))
   }

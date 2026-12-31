@@ -19,6 +19,8 @@ enum StandardPaths {
   static let support = home.appending(path: "Library/Application Support/QuickMP4")
   static let logs = home.appending(path: "Library/Logs/QuickMP4")
   static let workflow = home.appending(path: "Library/Services/QuickMP4.workflow")
+  static let queueLock = support.appending(path: "menubar.lock")
+  static let queueSocket = support.appending(path: "menubar.sock")
   static let homebrewBinary = "/opt/homebrew/bin/quickmp4"
 }
 

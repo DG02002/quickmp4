@@ -56,6 +56,8 @@ enum POSIX {
   static func volume(of path: String) throws -> VolumeInfo {
     var info = statfs()
     guard unsafe statfs(path, &info) == 0 else {
+      let parent = URL(filePath: path).deletingLastPathComponent().path(percentEncoded: false)
+      if errno == ENOENT, parent.count < path.count { return try volume(of: parent) }
       throw POSIXFailure("Couldn't read the disk of \(path)")
     }
     let format = withUnsafeBytes(of: info.f_fstypename) { raw in

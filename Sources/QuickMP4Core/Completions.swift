@@ -9,6 +9,9 @@ enum Completions {
       '--allow-damaged[save what can be saved from a damaged file]' \\
       '--skip-picture-subtitles[leave picture subtitles out]' \\
       '(-v --verbose)'{-v,--verbose}'[show every track]' \\
+      '--finder[convert in the menu bar]' \\
+      '(- *)--install-finder[add QuickMP4 to Finder]' \\
+      '(- *)--uninstall-finder[remove QuickMP4 from Finder]' \\
       '(- *)--doctor[check that everything is installed]' \\
       '(- *)--completions[print completions]:shell:(zsh)' \\
       '(- *)--version[print the version]' \\
