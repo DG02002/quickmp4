@@ -47,6 +47,12 @@ Both engines then repair the new file, in this order:
 3. `JoinedVideo` reads the video settings from the frames when the header lacks them or they change.
 4. `SeekPoints` marks where players may start. Open keyframes go in `stps`, because macOS shows wrong pictures when they are in `stss`. Keyframes that macOS can't start from are left out. `FrameTrimmer` drops opening frames that can't be decoded.
 
+`TrackLength` then lengthens a video track whose header ends before its last frame. `SoundRepair` fixes copied sound:
+
+- AC-3 and E-AC-3 frames with a wrong checksum are replaced by the last good frame, because one bad frame can stop playback in macOS. The FFmpeg engine checks every frame. The instant engine only checks frames of an unusual size, because the ones that stop macOS are cut short.
+- The AC-3 header describes the frame with the most channels, not the first one. Otherwise macOS plays 5.1 as stereo.
+- HE-AAC is named in the header. Otherwise macOS plays it at half the sample rate, and version 2 in mono.
+
 `MP4Finalizer` then writes labels, languages and track flags, `Validator` decodes up to five parts of the result, and the file gets its final name last.
 
 Code that isn't obvious:
@@ -57,6 +63,7 @@ Code that isn't obvious:
 - macOS allows few video decoders at once. `DecoderLimit` keeps it to six.
 - Scan the source, never a fresh clone, because a clone doesn't share the file cache.
 - Off-screen macOS renderers ignore Dolby Vision profile 8 metadata. Only a real display shows whether it is used.
+- DVD and TV recordings leave out some frame times. `-fflags +genpts` fills them for MPEG-1, MPEG-2 and MPEG-4. It makes H.264 worse.
 - When an instant result doesn't play, the file is converted again with FFmpeg.
 - MKV and MP4 bytes can be damaged. Read them with bounds checks and throw an error.
 

@@ -15,6 +15,7 @@ struct FFmpegJob: Sendable {
   var source: URL
   var duration: Double?
   var videoIndex: Int
+  var fillsMissingTimes: Bool
   var videoTag: String?
   var videoFilter: String?
   var audio: [Audio]
@@ -27,6 +28,7 @@ struct FFmpegJob: Sendable {
       "-hide_banner", "-nostdin", "-loglevel", "info", "-nostats", "-progress", "pipe:1",
     ]
     if let duration { list += ["-t", String(duration)] }
+    if fillsMissingTimes { list += ["-fflags", "+genpts"] }
     list += ["-i", source.path(percentEncoded: false)]
     var inputCount = 1
     var maps = ["-map", "0:\(videoIndex)"]
@@ -61,7 +63,8 @@ struct FFmpegJob: Sendable {
       if case .file = subtitle { list += ["-c:s:\(index)", "mov_text"] }
     }
     return list + [
-      "-movie_timescale", "1000", "-brand", "mp42", "-strict", "unofficial", "-y",
+      "-movie_timescale", "1000", "-write_tmcd", "0", "-brand", "mp42", "-strict", "unofficial",
+      "-y",
       output.path(percentEncoded: false),
     ]
   }

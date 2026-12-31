@@ -647,13 +647,19 @@ enum Converter {
     return false
   }
 
+  private static func hasMissingTimes(_ plan: ConversionPlan) -> Bool {
+    guard case .other = plan.info.container else { return false }
+    return ["mpeg1video", "mpeg2video", "mpeg4"].contains(plan.video.codec)
+  }
+
   private static func job(
     _ plan: ConversionPlan, _ subtitles: [FFmpegJob.Subtitle], _ chapters: URL?, _ output: URL
   ) -> FFmpegJob {
     let inline = ["hvc1": "hev1", "dvh1": "dvhe", "avc1": "avc3"]
     let tag = usesInlineSettings(plan) ? plan.videoTag.flatMap { inline[$0] } : plan.videoTag
     return FFmpegJob(
-      source: plan.source, duration: nil, videoIndex: plan.video.index, videoTag: tag,
+      source: plan.source, duration: nil, videoIndex: plan.video.index,
+      fillsMissingTimes: hasMissingTimes(plan), videoTag: tag,
       videoFilter: plan.videoFilter,
       audio: plan.audio.map { FFmpegJob.Audio(stream: $0.stream, action: $0.action) },
       subtitles: subtitles, chapters: chapters, output: output)
@@ -730,6 +736,10 @@ enum Converter {
         "Seek points: \(points.full) full, \(points.partial) partial, "
           + "\(points.unusable) left out, \(points.removedFrames) opening frames removed")
     }
+    if try TrackLength.repair(&moov) {
+      context.log.write("Track length corrected to include the last frame")
+    }
+    try repairSound(plan, &moov, output, trackIDs: trackIDs, context.log)
     let labels =
       [TrackLabel(kind: .video)] + Labeler.audio(plan.audio.map(\.role))
       + Labeler.subtitles(plan.subtitles.map(\.role))
@@ -738,6 +748,35 @@ enum Converter {
       chapterLanguage: plan.chapters.language, locationMetadata: try locationMetadata(plan))
     try MP4Finalizer.apply(labeling, to: &moov)
     return try MP4Finalizer.addIndex(moov, to: output) + bytesMoved
+  }
+
+  private static func repairSound(
+    _ plan: ConversionPlan, _ moov: inout MP4Box, _ output: URL, trackIDs: [Int]?, _ log: RunLog
+  ) throws {
+    let positions = try MP4Finalizer.trackPositions(trackIDs, moov).dropFirst()
+    let file = try ReadableFile(output)
+    for (planned, position) in zip(plan.audio, positions) where planned.action == .copy {
+      let stream = planned.stream
+      switch stream.codec {
+      case "ac3", "eac3":
+        let result = try SoundRepair.repairDolby(
+          &moov.children[position], media: file, checksEveryFrame: plan.engine != .instant)
+        if result.replacedFrames > 0 {
+          log.write(
+            "Damaged sound frames replaced in track \(stream.index): \(result.replacedFrames)")
+        }
+        if let channels = result.channels {
+          log.write("Track \(stream.index) described as \(channels) channels")
+        }
+      case "aac":
+        if try SoundRepair.describeHighEfficiency(
+          &moov.children[position], profile: stream.profile, sampleRate: stream.sampleRate)
+        {
+          log.write("Track \(stream.index) described as \(stream.profile)")
+        }
+      default: continue
+      }
+    }
   }
 
   private static func separated(_ frames: [MatroskaFrame]) -> [MatroskaFrame] {

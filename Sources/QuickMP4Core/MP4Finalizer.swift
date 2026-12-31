@@ -73,18 +73,20 @@ enum MP4Finalizer {
     }
   }
 
-  private static func trackPositions(_ plan: IndexPlan, _ moov: MP4Box) throws -> [Int] {
+  static func trackPositions(_ identifiers: [Int]?, _ moov: MP4Box) throws -> [Int] {
     let tracks = moov.children.indices.filter { moov.children[$0].type == "trak" }
-    let positions: [Int]
-    if let wanted = plan.trackIDs {
-      positions = try wanted.map { identifier in
-        guard let match = try tracks.first(where: { try moov.children[$0].trackID() == identifier })
-        else { throw QuickMP4Error("A track is missing from the MP4 index.") }
-        return match
-      }
-    } else {
-      positions = Array(tracks.filter { moov.children[$0].handler != "text" })
+    guard let identifiers else {
+      return tracks.filter { moov.children[$0].handler != "text" }
     }
+    return try identifiers.map { identifier in
+      guard let match = try tracks.first(where: { try moov.children[$0].trackID() == identifier })
+      else { throw QuickMP4Error("A track is missing from the MP4 index.") }
+      return match
+    }
+  }
+
+  private static func trackPositions(_ plan: IndexPlan, _ moov: MP4Box) throws -> [Int] {
+    let positions = try trackPositions(plan.trackIDs, moov)
     let expected = plan.labels.map { label -> FourCC in
       switch label.kind {
       case .video: "vide"
