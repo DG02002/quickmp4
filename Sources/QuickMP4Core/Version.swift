@@ -41,7 +41,8 @@ enum CodecRules {
     "3gp",
   ]
 
-  static let profile7Filter = "dovi_rpu=strip=1,filter_units=remove_types=63"
+  static let profile7Filter = "filter_units=remove_types=63"
+  static let hdr10Filter = "dovi_rpu=strip=1,filter_units=remove_types=63"
 
   static func video(_ stream: VideoStream, hasAV1Decoder: Bool) -> VideoAction {
     switch stream.codec {

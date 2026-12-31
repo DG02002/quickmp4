@@ -27,6 +27,7 @@ struct VideoStream: Equatable, Sendable {
   var usesQuarterPixelMotion: Bool
   var isFullRange: Bool
   var dolbyVisionProfile: Int?
+  var dolbyVisionLevel: Int?
   var transfer: String?
   var startTime: Double?
   var tags: TrackTags
@@ -145,6 +146,7 @@ enum Probe {
       usesQuarterPixelMotion: raw.quarter_sample == "true",
       isFullRange: raw.color_range == "pc",
       dolbyVisionProfile: raw.side_data_list?.compactMap(\.dv_profile).first,
+      dolbyVisionLevel: raw.side_data_list?.compactMap(\.dv_level).first,
       transfer: raw.color_transfer, startTime: raw.start_time.flatMap(Double.init),
       tags: raw.trackTags)
   }
@@ -187,6 +189,7 @@ private struct RawChapter: Decodable {
 
 private struct RawSideData: Decodable {
   var dv_profile: Int?
+  var dv_level: Int?
 }
 
 private struct RawStream: Decodable {

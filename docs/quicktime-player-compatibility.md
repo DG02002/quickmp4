@@ -48,7 +48,7 @@
 | HEVC HLG | **Yes** |
 | HEVC HDR10+ | **Yes**. Tested |
 | HEVC Dolby Vision Profile 5 | **Yes**, with the `dvh1` tag. Tested |
-| HEVC Dolby Vision Profile 7 | **Yes**, as HDR10 after the Dolby Vision layer is removed. Tested |
+| HEVC Dolby Vision Profile 7 | **Yes**, after it is changed to Profile 8.1 or HDR10. Tested |
 | HEVC Dolby Vision Profile 8.1 | **Yes**. Tested |
 | HEVC Dolby Vision Profile 8.4 | **Yes**. Tested |
 | AV1 SDR | **Yes** (requires a Mac with an M3 chip or later). Tested in 8 and 10-bit |

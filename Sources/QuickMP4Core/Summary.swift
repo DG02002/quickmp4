@@ -24,7 +24,7 @@ enum Summary {
     rows.append(
       (
         "Video", video(plan.video),
-        plan.videoFilter == nil ? "copy" : "copy without the Dolby Vision layer"
+        videoAction(plan)
       ))
     for track in plan.audio {
       let action =
@@ -56,6 +56,14 @@ enum Summary {
     return rows.map { row in
       pad(row.kind, 11) + pad(row.name, width + 2) + row.action
     } + plan.notes.map { "Note: \($0)" }
+  }
+
+  private static func videoAction(_ plan: ConversionPlan) -> String {
+    switch plan.dolbyVision {
+    case .keep: "copy"
+    case .convert: "copy, change Dolby Vision to profile 8.1"
+    case .remove: "copy as HDR10, without Dolby Vision"
+    }
   }
 
   private static func pad(_ text: String, _ width: Int) -> String {

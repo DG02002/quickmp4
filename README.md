@@ -91,7 +91,7 @@ brew uninstall quickmp4
 ## Good to know
 
 - **VP9, most Xvid and DivX files, and VC-1 are refused**, because macOS can't play them in an MP4. AV1 needs an M3 chip or later. See [what QuickTime Player can play](docs/quicktime-player-compatibility.md).
-- **Dolby Vision profile 7** is saved as HDR10, because macOS can't play that profile.
+- **Dolby Vision profile 7** is changed to profile 8.1, because macOS can't play profile 7. The picture isn't re-encoded, but the second video layer is removed, so any extra detail in it is lost. If the Dolby Vision data is damaged, or the second layer is a separate track, the video is saved as HDR10.
 - **Subtitle colors, fonts and positions are lost.** Italics are kept.
 - **Picture subtitles can contain small mistakes.** A lone `I` can be missed, and `I` and `l` look the same in some fonts. Languages the Mac can't read are left out, and QuickMP4 says so.
 - **DVD picture subtitles (VobSub) and cover art** are left out.

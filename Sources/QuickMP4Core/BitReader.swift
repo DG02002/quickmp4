@@ -1,6 +1,6 @@
 struct BitReader {
-  private let bytes: [UInt8]
-  private var position = 0
+  let bytes: [UInt8]
+  private(set) var position = 0
 
   init(escaped source: some Sequence<UInt8>) {
     var clean: [UInt8] = []
@@ -29,6 +29,12 @@ struct BitReader {
   }
 
   mutating func flag() throws -> Bool { try bits(1) == 1 }
+
+  mutating func align() throws {
+    guard try bits(-position & 7) == 0 else {
+      throw QuickMP4Error("The video data is damaged.")
+    }
+  }
 
   mutating func unsigned() throws -> Int {
     var zeros = 0

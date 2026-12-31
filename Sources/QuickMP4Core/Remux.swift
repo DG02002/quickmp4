@@ -71,6 +71,7 @@ struct ConversionPlan: Sendable {
   var video: VideoStream
   var videoTag: String?
   var videoFilter: String?
+  var dolbyVision = DolbyVisionAction.keep
   var audio: [PlannedAudio] = []
   var subtitles: [PlannedSubtitle] = []
   var omitted: [OmittedTrack] = []
@@ -91,7 +92,8 @@ struct ConversionPlan: Sendable {
 
 enum ConversionPlanner {
   static func plan(
-    _ source: URL, to destination: URL, _ context: ConversionContext, obstacle: String? = nil
+    _ source: URL, to destination: URL, _ context: ConversionContext, obstacle: String? = nil,
+    dolbyVisionObstacle: String? = nil
   ) async throws -> ConversionPlan {
     let isMatroska = try isMatroska(source)
     async let probed = Probe.read(source, tools: context.tools)
@@ -111,6 +113,15 @@ enum ConversionPlanner {
       source: source, destination: destination, info: info, matroska: matroska, video: video,
       videoTag: tag, videoFilter: filter, engine: .ffmpeg(reason: ""))
     if let matroska { plan.matroskaTracks = matchTracks(info, matroska) }
+    if video.codec == "hevc", video.dolbyVisionProfile == 7 {
+      if let dolbyVisionObstacle {
+        plan.dolbyVision = .remove
+        plan.videoFilter = CodecRules.hdr10Filter
+        plan.notes.append("The video is saved as HDR10, because \(dolbyVisionObstacle).")
+      } else {
+        plan.dolbyVision = .convert(level: video.dolbyVisionLevel ?? 6)
+      }
+    }
     try checkDamage(&plan, context.options)
     try planAudio(&plan)
     let reason = try obstacle ?? instantObstacle(plan, context.options)
@@ -158,7 +169,7 @@ enum ConversionPlanner {
     if plan.audio.contains(where: { CodecRules.isPCM($0.stream.codec) }) {
       return "the PCM audio must be rewritten"
     }
-    if plan.videoFilter != nil { return "the Dolby Vision Profile 7 layer must be removed" }
+    if plan.dolbyVision == .remove { return "the Dolby Vision data must be removed" }
     let folder = plan.destination.deletingLastPathComponent().path(percentEncoded: false)
     let source = try POSIX.volume(of: plan.source.path(percentEncoded: false))
     let target = try POSIX.volume(of: folder)
@@ -297,10 +308,22 @@ enum ConversionPlanner {
     }
   }
 
+  private static func bytesRewritten(_ plan: ConversionPlan) throws -> Int {
+    guard case .convert = plan.dolbyVision else { return 0 }
+    let blocksPerFrame = 2 * 4096
+    if let matroska = plan.matroska, let track = plan.matroskaTracks[plan.video.index] {
+      return blocksPerFrame * (matroska.frames[track.number]?.count ?? 0)
+    }
+    let video = try MP4Finalizer.readIndex(ReadableFile(plan.source))?.children.first {
+      $0.handler == "vide"
+    }
+    return blocksPerFrame * (try video.map(SampleTable.count) ?? 0)
+  }
+
   private static func bytesNeeded(_ plan: ConversionPlan) throws -> Int {
     if plan.engine == .instant {
       let frames = plan.matroska?.frames.values.reduce(0) { $0 + $1.count } ?? 0
-      return (2 << 20) + 24 * frames
+      return (2 << 20) + 24 * frames + (try bytesRewritten(plan))
     }
     let size = try ReadableFile(plan.source).size
     let converted = plan.audio.reduce(0.0) { total, track in
@@ -409,6 +432,9 @@ enum Converter {
         let slower = try await ConversionPlanner.plan(
           plan.source, to: plan.destination, context, obstacle: failure.reason)
         return try await convert(slower, context, onProgress: onProgress)
+      } catch let failure as DolbyVisionUnavailable {
+        workspace.remove()
+        return try await convertToHDR10(plan, failure, context, onProgress: onProgress)
       }
     case .ffmpeg(let reason):
       context.log.write("Using FFmpeg because \(reason)")
@@ -422,7 +448,12 @@ enum Converter {
       if messages.contains("File ended prematurely"), !context.options.allowDamaged {
         throw QuickMP4Error("This file is incomplete. Its end is missing.")
       }
-      try await finalizeFFmpeg(plan, output, workspace, context)
+      do {
+        try await finalizeFFmpeg(plan, output, workspace, context)
+      } catch let failure as DolbyVisionUnavailable {
+        workspace.remove()
+        return try await convertToHDR10(plan, failure, context, onProgress: onProgress)
+      }
       bytesWritten = try ReadableFile(output).size
     }
     onProgress(ConversionProgress(stage: .checking, fraction: 1))
@@ -437,6 +468,13 @@ enum Converter {
       let slower = try await ConversionPlanner.plan(
         plan.source, to: plan.destination, context, obstacle: "the instant result didn't play")
       return try await convert(slower, context, onProgress: onProgress)
+    } catch let failure as QuickMP4Error where plan.dolbyVision != .keep {
+      guard case .convert = plan.dolbyVision else { throw failure }
+      context.log.write("The Dolby Vision result doesn't play: \(failure.message)")
+      workspace.remove()
+      return try await convertToHDR10(
+        plan, DolbyVisionUnavailable("macOS can't play its Dolby Vision data"), context,
+        onProgress: onProgress)
     }
     try Task.checkCancellation()
     let source = plan.source.resolvingSymlinksInPath().path(percentEncoded: false)
@@ -448,6 +486,16 @@ enum Converter {
       destination: plan.destination, engine: plan.engine, bytesWritten: bytesWritten,
       notes: plan.notes)
     return (plan, report)
+  }
+
+  private static func convertToHDR10(
+    _ plan: ConversionPlan, _ failure: DolbyVisionUnavailable, _ context: ConversionContext,
+    onProgress: @escaping ProgressHandler
+  ) async throws -> (ConversionPlan, ConversionReport) {
+    context.log.write("Dolby Vision not possible: \(failure.reason)")
+    let plain = try await ConversionPlanner.plan(
+      plan.source, to: plan.destination, context, dolbyVisionObstacle: failure.reason)
+    return try await convert(plain, context, onProgress: onProgress)
   }
 
   private static func prepareSubtitles(
@@ -657,8 +705,15 @@ enum Converter {
   ) async throws -> Int {
     var moov = index
     var bytesMoved = 0
+    if case .convert(let level) = plan.dolbyVision {
+      let result = try DolbyVisionConverter.convert(&moov, media: output, level: level)
+      bytesMoved = result.bytesWritten
+      context.log.write(
+        "Dolby Vision changed to profile 8.1: \(result.frames) frames, "
+          + "\(result.fullLayerFrames) with a full enhancement layer")
+    }
     if plan.video.codec == "h264", let result = try FieldJoiner.join(&moov, media: output) {
-      bytesMoved = result.bytesMoved
+      bytesMoved += result.bytesMoved
       context.log.write(
         "Half pictures joined: \(result.joined), \(result.bytesMoved) bytes moved")
     }
