@@ -11,6 +11,10 @@
 
 QuickMP4 turns MKV, DVD, TV recordings and other videos into MP4 files that open in Apple's own apps, and in Finder's preview. Most MKVs convert instantly. Your original files are only read, never changed.
 
+<p align="center">
+  <img src="./docs/images/finder.webp" width="700" alt="A video in Finder with its right-click menu open at Quick Actions, QuickMP4">
+</p>
+
 ## Install
 
 > [!IMPORTANT]
@@ -18,10 +22,11 @@ QuickMP4 turns MKV, DVD, TV recordings and other videos into MP4 files that open
 
 ```sh
 brew install dg02002/tap/quickmp4
+quickmp4 --install-finder
 quickmp4 --doctor
 ```
 
-`--doctor` checks everything QuickMP4 needs, and says how to fix what is missing.
+`--install-finder` adds QuickMP4 to Finder. `--doctor` checks everything QuickMP4 needs, and says how to fix what is missing.
 
 <details>
 <summary>Update, remove, or fix an install that is refused</summary>
@@ -49,17 +54,25 @@ brew trust --formula dg02002/tap/quickmp4
 
 ## Use
 
+### In Finder
+
+Right-click videos or folders and choose **Quick Actions › QuickMP4**. You can follow the progress [in the menu bar](./docs/user/finder.md):
+
+<p align="center">
+  <img src="./docs/images/menu-bar.webp" width="357" alt="The QuickMP4 menu, showing the current file, the time left and the queue">
+</p>
+
+### In Terminal
+
 ```sh
 quickmp4 Movie.mkv        # saves Movie.mp4
 quickmp4 "Season 1"       # saves a new folder, Season 1.quickmp4
 ```
 
-For every option, run `quickmp4 --help`.
-
-You can also convert from [Finder's right-click menu](./docs/user/finder.md), and follow the progress in the menu bar:
+You see what happens to each track before the conversion starts. For every option, run `quickmp4 --help`.
 
 <p align="center">
-  <img src="./docs/images/menu-bar.webp" width="357" alt="The QuickMP4 menu, showing the current file, the time left and the queue">
+  <img src="./docs/images/terminal.webp" width="760" alt="QuickMP4 in Terminal, listing what happens to the video, sound, subtitles and chapters of Movie.mkv">
 </p>
 
 ## What happens to each part
