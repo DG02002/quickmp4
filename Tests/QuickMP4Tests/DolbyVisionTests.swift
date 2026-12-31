@@ -205,6 +205,28 @@ struct DolbyVisionTests {
     #expect(abs(decoded.frequency(0) - 440) <= 6)
   }
 
+  @Test(arguments: [("dvh1", "dvcC"), ("hvc1", "dvwC")] as [(FourCC, FourCC)])
+  func namesTheDolbyBoxTheWayMacOSReadsIt(_ tag: FourCC, _ name: FourCC) async throws {
+    let folder = try TestFolder()
+    let file = folder.file("a.mp4")
+    try await Fixture.make(
+      file, Fixture.video + ["-c:v", "libx265", "-x265-params", "log-level=none"])
+    var index = try MP4Finalizer.removeIndex(from: file)
+    let position = try #require(index.children.firstIndex { $0.handler == "vide" })
+    let settings: [UInt8] = [3, 0, 0x28, 0x35] + [UInt8](repeating: 0, count: 20)
+    try MP4Finalizer.updateSampleEntries(&index.children[position]) { entry in
+      entry.type = tag
+      entry.data += MP4Box("dvwC", settings).serialized()
+    }
+    try MP4Finalizer.apply(
+      IndexPlan(labels: [TrackLabel(kind: .video)], audioCodecs: []), to: &index)
+    try MP4Finalizer.updateSampleEntries(&index.children[position]) { entry in
+      let boxes = try MP4Box.parse(Array(entry.data[78...]))
+      #expect(boxes.filter { ["dvcC", "dvwC"].contains($0.type) }.map(\.type) == [name])
+      #expect(boxes.last?.data == settings)
+    }
+  }
+
   @Test(arguments: Damage.allCases)
   func fallsBackToHDR10(_ damage: Damage) async throws {
     let folder = try TestFolder()

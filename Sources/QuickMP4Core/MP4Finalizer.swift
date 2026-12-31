@@ -57,7 +57,7 @@ enum MP4Finalizer {
           try link(&track, to: identifiers[subtitles[partner]])
         }
       case .video:
-        break
+        try nameDolbyBox(&track)
       }
       moov.children[position] = track
     }
@@ -201,6 +201,16 @@ enum MP4Finalizer {
       var boxes = try MP4Box.parse(Array(entry.data[28...]))
       for index in boxes.indices where boxes[index].type == "esds" { boxes[index].type = "free" }
       entry.data = Array(entry.data[..<28]) + boxes.flatMap { $0.serialized() }
+    }
+  }
+
+  private static func nameDolbyBox(_ track: inout MP4Box) throws {
+    let header = 78
+    try updateSampleEntries(&track) { entry in
+      guard entry.type == "dvh1", entry.data.count > header else { return }
+      var boxes = try MP4Box.parse(Array(entry.data[header...]))
+      for index in boxes.indices where boxes[index].type == "dvwC" { boxes[index].type = "dvcC" }
+      entry.data = Array(entry.data[..<header]) + boxes.flatMap { $0.serialized() }
     }
   }
 

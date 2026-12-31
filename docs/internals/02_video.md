@@ -35,7 +35,9 @@ DVD and TV recordings leave out some frame times, and macOS then drops those fra
 
 ## Dolby-only colors
 
-Dolby Vision 5, and 20 with compatibility 0, have no normal HDR colors underneath. They need the `dvh1` tag, or the picture turns green and pink.
+Dolby Vision 5, and 20 with compatibility 0, have no normal HDR colors underneath. They need the `dvh1` tag and their Dolby settings in a `dvcC` box, or the picture turns green and pink. FFmpeg names that box `dvwC` for profile 20, so [`MP4Finalizer`](../../Sources/QuickMP4Core/MP4Finalizer.swift) renames it.
+
+FFmpeg leaves the settings out when it writes profile 20 to an MKV. Nothing in such a file says it is Dolby Vision, so its colors stay wrong.
 
 AVFoundation can't check this for you. Every way of reading frames returned the raw Dolby colors, even for a good file. Watch it in QuickTime Player.
 

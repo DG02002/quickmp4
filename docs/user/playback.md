@@ -58,7 +58,7 @@ These are for QuickTime Player. For videos, the Apple TV app opens only MP4 and 
 | HEVC Dolby Vision Profile 7 | No. QuickMP4 [changes it](./faq.md#what-happens-to-dolby-vision) |
 | HEVC Dolby Vision Profile 8.1 | **Yes**. Tested |
 | HEVC Dolby Vision Profile 8.4 | **Yes**. Tested |
-| HEVC 3D (MV-HEVC), Dolby Vision Profile 20 | Opens and decodes with the `dvh1` tag. Colors not confirmed yet |
+| HEVC 3D (MV-HEVC), Dolby Vision Profile 20 | **Yes**, with the `dvh1` tag. Tested |
 | H.264 3D (MVC) | **Yes**, in 2D only. Tested |
 | AV1 SDR | **Yes**[^m3]. Tested in 8 and 10-bit |
 | AV1 HDR10 and HDR10+ | **Yes**[^m3]. Tested |
