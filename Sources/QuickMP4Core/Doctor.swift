@@ -59,9 +59,10 @@ enum Doctor {
   }
 
   private static func textReader() -> Check {
-    let count = RecognizeTextRequest().supportedRecognitionLanguages.count
+    let isReady = !RecognizeTextRequest().supportedRecognitionLanguages.isEmpty
     return Check(
-      name: "Text reader", isGood: count > 0, detail: "\(count) languages for picture subtitles")
+      name: "Text reader", isGood: isReady,
+      detail: isReady ? "ready for picture subtitles" : "macOS can't read text in pictures")
   }
 
   private static func quickAction() -> Check {

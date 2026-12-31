@@ -1,30 +1,25 @@
-# Testing
+# Testing with real files
 
-```sh
-swift test
-```
+The [checks](../operations/00_development.md) make their own short videos. Real files find what those miss.
 
-The tests need FFmpeg and make their own short videos. Command Line Tools are enough.
+> [!CAUTION]
+> Never commit samples. Most belong to someone else.
 
-## What to test
-
-- Show that a new test fails on the old code.
 - Test the cause, not one sample. Build the smallest file that has the problem.
-- Damaged input gets random bytes. The code must throw or carry on, never crash.
+- Give new parsers random bytes. They must throw or carry on.
 
-## Compare the engines
-
-`QUICKMP4_ENGINE=ffmpeg` skips the instant engine. Convert the same file with both and compare frames, times and sound.
-
-## Real files
+## Switches
 
 | Variable | Use |
 | --- | --- |
+| `QUICKMP4_ENGINE=ffmpeg` | Skip the instant engine |
 | `QUICKMP4_FFMPEG_PATH=<folder>` | Use another FFmpeg |
-| `QUICKMP4_PGS="eng=in.sup=out"` | Read a real Blu-ray subtitle file |
-| `QUICKMP4_ACCURACY=<folder>` | Measure picture reading |
+| `QUICKMP4_PGS="eng=in.sup=out"` | Read a real Blu-ray subtitle file in the tests |
+| `QUICKMP4_ACCURACY=<folder>` | Measure picture reading in the tests |
 
-Never commit samples. Most belong to someone else.
+## Compare the engines
+
+Convert the same file with and without `QUICKMP4_ENGINE=ffmpeg`. Frames, times and sound must match.
 
 ## Subtitle accuracy
 

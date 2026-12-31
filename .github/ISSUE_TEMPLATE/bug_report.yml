@@ -1,0 +1,44 @@
+name: A video goes wrong
+description: It fails, plays wrong, or loses something without saying so.
+type: Bug
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What goes wrong?
+      description: Say what you expected, what you got, and when in the video it happens.
+      placeholder: The sound stops at 4:10. The picture keeps playing. The MKV is fine in other players.
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: "Run `quickmp4 -v` on the file again and paste everything it prints. Remove private file names."
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Your Mac
+      description: Paste what `quickmp4 --doctor` prints, and your Mac's chip.
+      render: text
+    validations:
+      required: true
+
+  - type: upload
+    id: files
+    attributes:
+      label: Log, screenshot or short clip
+      description: "The log's path is at the end of the output. Put an MKV in a zip, 25 MB at most. Only share a clip you are allowed to share."
+    validations:
+      accept: ".log,.txt,.png,.jpg,.mp4,.mov,.zip"
+
+  - type: input
+    id: sample
+    attributes:
+      label: Link to a sample
+      description: For a clip that is too large to upload. A file we can test is the fastest way to a fix.

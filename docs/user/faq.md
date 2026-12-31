@@ -1,28 +1,21 @@
 # FAQ and known limits
 
-## Does it lose quality?
-
-No. Video is copied. Sound that macOS can't play becomes FLAC, which is lossless. The one exception is [Dolby Vision profile 7](#what-happens-to-dolby-vision).
-
 ## Why was my file refused?
 
-macOS can't play its video in an MP4, and QuickMP4 never re-encodes.
-
-- **VP9, VC-1, and most Xvid and DivX files.**
-- **AV1** on a Mac older than M3.
-- **Some interlaced H.264 TV recordings.**
-
-See [what QuickTime Player can play](./quicktime-player.md).
-
-## My Mac can decode VP9. Why is it refused?
-
-macOS has a VP9 decoder, but each app must turn it on. QuickTime Player and the TV app don't, so a VP9 file wouldn't show a picture there.
+macOS can't play its video in an MP4, and QuickMP4 never re-encodes. The usual reasons are VP9, VC-1, most Xvid and DivX files, some interlaced H.264 TV recordings, and AV1 on a Mac older than M3. See [every codec](./quicktime-player.md#video-codecs).
 
 ## What happens to Dolby Vision?
 
-- **Profiles 5, 8.1, 8.4 and 10** are kept. Profile 10 is AV1, so it needs an M3 chip or later.
-- **Profile 7** is changed to profile 8.1, because macOS can't play profile 7. The picture isn't re-encoded, but the second video layer is removed, and any extra detail in it is lost.
-- **Profile 7 is saved as HDR10** if its Dolby Vision data is damaged, or if the second layer is a separate track.
+| Profile | Result |
+| --- | --- |
+| 5, 8.1, 8.4, 10 and 20 | Kept |
+| 7 | Changed to 8.1, because macOS can't play 7. The picture isn't re-encoded, but the second video layer is removed, and any extra detail in it is lost |
+| 7, when its Dolby Vision data is damaged or the second layer is a separate track | Saved as HDR10 |
+
+## Does 3D work?
+
+- **MV-HEVC,** the kind Apple uses, stays 3D.
+- **MVC,** the kind on 3D Blu-rays, plays in 2D. macOS shows only one eye. QuickMP4 tells you when this happens.
 
 ## What happens to damaged sound?
 
@@ -30,16 +23,12 @@ macOS can stop at a damaged piece of AC-3 sound. QuickMP4 plays the last good pi
 
 ## Why is the instant MP4 as large as the source?
 
-It keeps every byte of the source, including the fonts and tracks that were left out. The two files share disk space while both exist. If you delete the source, the MP4 takes about as much space as the source did.
+It keeps every byte of the source, including fonts and tracks that were left out. The two files [share disk space](../internals/01_architecture.md#two-engines) while both exist. If you delete the source, the MP4 takes about as much space as the source did.
 
 ## Can I stream these files?
 
-They are made for playing on a Mac. An instant MP4 has its index at the end.
+They are made for playing on a Mac. An instant MP4 has its index at the end, which is slow to start over a network.
 
-## Where is the cover art?
+## Is anything left out without a message?
 
-It is left out on purpose.
-
-## Where are my subtitles?
-
-See [what is left out](./subtitles.md#what-is-left-out). The summary names every track that was left out, and why.
+Hidden data tracks in an MP4, such as the depth of 3D subtitles. Every other track that is left out is named in the summary.

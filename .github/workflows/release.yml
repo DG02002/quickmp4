@@ -38,19 +38,12 @@ jobs:
           brew install ffmpeg
           ffmpeg -version
 
-      - name: Lint
-        run: |
-          swift format lint --recursive --strict --parallel Package.swift Sources Tests
-          if grep -rnE '(^|[^:])//|/\*' Sources Tests; then exit 1; fi
+      - name: Check
+        run: scripts/check.sh
 
-      - name: Test
-        run: swift test
-
-      - name: Build
+      - name: Sign
         run: |
-          flags=(-c release --arch arm64 -Xswiftc -cross-module-optimization)
-          swift build "${flags[@]}"
-          cp "$(swift build "${flags[@]}" --show-bin-path)/quickmp4" quickmp4
+          cp "$(swift build -c release --arch arm64 --show-bin-path)/quickmp4" quickmp4
           strip -x quickmp4
           codesign --force --sign - quickmp4
           codesign --verify --strict quickmp4

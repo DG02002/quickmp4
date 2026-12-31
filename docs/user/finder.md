@@ -8,15 +8,11 @@ Right-click videos or folders in Finder and choose **Quick Actions › QuickMP4*
 
 If `quickmp4 --doctor` says an older Quick Action is installed, run the command again.
 
-## Remove it
+> [!WARNING]
+> `quickmp4 --uninstall-finder` removes the action, and also QuickMP4's settings and logs.
 
-```sh
-quickmp4 --uninstall-finder
-```
-
-This also removes QuickMP4's settings and logs.
-
-## Do it by hand
+<details>
+<summary>Add or remove it by hand</summary>
 
 To add it:
 
@@ -34,3 +30,5 @@ To remove it, choose **Close** in the menu bar, then move these to the Trash:
 - `~/Library/Services/QuickMP4.workflow`
 - `~/Library/Application Support/QuickMP4`
 - `~/Library/Logs/QuickMP4`
+
+</details>

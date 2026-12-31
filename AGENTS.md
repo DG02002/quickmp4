@@ -18,7 +18,7 @@ The source is only ever read. Nothing is replaced without `--overwrite`. The new
 
 ### 3. It really plays
 
-A file that opens can still be broken. We decode the result and check frames and sound before calling it done.
+A file that opens can still be broken. We decode the result and count frames and sound before calling it done.
 
 ### 4. Instant when possible
 
@@ -50,8 +50,8 @@ The rest of this document is meant to help you navigate the codebase and make ch
 
 The most common defect here is fixing only the path you tested.
 
-- **Both engines.** Compare the instant engine with `QUICKMP4_ENGINE=ffmpeg` on the same file.
-- **Both ways in.** The terminal and the [Finder action](docs/user/finder.md) share the same core. A new option also belongs in `--help`, the zsh completions and the [CLI reference](docs/user/cli.md).
+- **Both engines.** [Compare them](docs/internals/05_testing.md#compare-the-engines) on the same file.
+- **Both ways in.** The terminal and the [Finder action](docs/user/finder.md) share the same core. A new option also belongs in `--help` and the zsh completions.
 - **Every kind of source:** MKV, MP4, and the DVD and TV recordings that leave out times, start mid-picture or contain damaged sound.
 - **Every subtitle kind:** text, Blu-ray pictures and DVD pictures, tagged and untagged, forced and not.
 
@@ -59,32 +59,25 @@ The most common defect here is fixing only the path you tested.
 
 Read the [internal docs](docs/README.md#internals) before changing an engine or a repair step.
 
-- No comments in `Sources/` or `Tests/`. Only `Package.swift` has its tools version line. Use names, and put constraints the code can't show in `docs/internals/`.
 - No external Swift packages. FFmpeg and ffprobe are the only outside tools.
 - Video bytes come from strangers. Read them with bounds checks and throw an error, never crash.
 - Errors tell a person what happened and what was saved. No codes, no blame.
 
 ## Verifying
 
-Run these before each commit:
-
-```sh
-swift format lint --recursive --strict --parallel Package.swift Sources Tests
-if grep -rnE '(^|[^:])//|/\*' Sources Tests; then exit 1; fi
-swift test
-swift build -c release --arch arm64 -Xswiftc -cross-module-optimization
-```
+Run [`scripts/check.sh`](scripts/check.sh) before each commit. A release runs the same script.
 
 - Prove every fix. Show that the test fails on the old code, then passes.
-- Never say a file is fine because it opens. Decode it and count frames and sound.
 - Dolby Vision can only be judged on a real display. Ask the developer to look.
-- See [testing](docs/internals/05_testing.md) for real recordings, the FFmpeg comparison and the subtitle accuracy test.
+- Then [test with real files](docs/internals/05_testing.md).
 
 ## Documentation
 
 Correct outdated guidance in place. Most changes need no new docs.
 
+- **One fact, one place.** Link to it from everywhere else. Don't write down what `--help` says or what a check already enforces.
+- Use a Mermaid diagram only when it is clearly easier to follow than a few plain words.
 - `docs/user/` helps people use QuickMP4. `docs/internals/` holds decisions, constraints and traps the code can't explain. `docs/operations/` holds runbooks.
-- Link to source. Skip field lists, control flow and change summaries.
+- Link to source. Skip field lists and change summaries.
 - Write short sentences in plain words. Say what doesn't work as clearly as what does.
 - Keep plans, research and cloned repositories in `.temps/`, which Git ignores.

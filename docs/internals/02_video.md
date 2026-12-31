@@ -1,12 +1,13 @@
 # Video
 
-The video is copied. These repairs only change metadata and the index, except where noted.
+These repairs change metadata and the index, never the picture.
 
 ## Dolby Vision profile 7
 
-macOS can't play profile 7. [`DolbyVisionConverter`](../../Sources/QuickMP4Core/DolbyVision.swift) changes it to 8.1 and rewrites the metadata at the end of each frame in place, so frames only get smaller. The second layer is removed. When that isn't possible, the file is converted again as HDR10.
+[`DolbyVisionConverter`](../../Sources/QuickMP4Core/DolbyVision.swift) rewrites the metadata at the end of each frame in place, so frames only get smaller. When that isn't possible, the file is converted again as HDR10. The [FAQ](../user/faq.md#what-happens-to-dolby-vision) says what is lost.
 
-Off-screen macOS renderers ignore profile 8 metadata. Only a real display shows whether it is used.
+> [!CAUTION]
+> Off-screen macOS renderers ignore profile 8 metadata. Only a real display shows whether it is used.
 
 ## Half pictures
 
@@ -32,12 +33,8 @@ Some H.264 files store the two halves of an interlaced picture as two frames. An
 
 DVD and TV recordings leave out some frame times, and macOS then drops those frames. `-fflags +genpts` fills them in for MPEG-1, MPEG-2 and MPEG-4. It makes H.264 worse, so H.264 doesn't get it.
 
-## VP9
+## 3D
 
-macOS has a VP9 decoder, but an app must call `VTRegisterSupplementalVideoDecoderIfAvailable`. Checked on macOS 27.3.1 with an M4:
+MVC keeps the second eye in extra H.264 units that macOS skips. `hidesSecondEye` in [`Probe`](../../Sources/QuickMP4Core/Probe.swift) finds it through the MKV stereo mode, so a file without that mark plays in 2D without a note.
 
-| | Without the call | With the call |
-| --- | --- | --- |
-| 8-bit and 10-bit VP9 in MP4 | Not playable, error -11833 | Every frame decodes |
-
-QuickTime Player and the TV app don't contain the call. QuickMP4 refuses VP9, because decoding it in our own process proves nothing about the player.
+FFmpeg drops the `vexu` box from MV-HEVC with Dolby Vision profile 20. macOS still reports the copy as 3D.

@@ -1,6 +1,6 @@
 # Subtitles
 
-QuickTime Player shows only text, so everything becomes `tx3g`. The [user guide](../user/subtitles.md) lists formats, languages and accuracy.
+The [user guide](../user/subtitles.md) lists formats, languages and accuracy.
 
 ## Pictures
 
@@ -9,11 +9,14 @@ QuickTime Player shows only text, so everything becomes `tx3g`. The [user guide]
 - Each picture is read at three sizes, and the readings vote on every word. One size alone makes more mistakes.
 - DVD files without a palette don't say which color is the text. The color that touches the background least is the inside of the letters.
 - Don't add a rule for one wrong word. Add one only for a pattern you have measured.
-- Vision drops the Chinese character `的` about half the time. The font, letter spacing, language correction and the Cantonese model make no difference.
+- Vision skips the Chinese character `的`. The font, letter spacing, language correction and the Cantonese model make no difference.
 
-## Borrowed languages
+## Languages
 
-Vision has no model for some languages. `PictureLanguage` borrows a close one and checks the letters against the real alphabet:
+- **With a language tag,** the track is read with that language's Vision model. If there is none, a close one is borrowed and the letters are checked against the real alphabet. If nothing is close, the track is left out.
+- **Without a tag,** the language is detected while reading. The track is left out if Vision isn't sure enough.
+
+`PictureLanguage` borrows these:
 
 | Language | Borrows |
 | --- | --- |

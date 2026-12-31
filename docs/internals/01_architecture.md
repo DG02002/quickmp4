@@ -1,17 +1,39 @@
 # Architecture
 
-[`Planner`](../../Sources/QuickMP4Core/Planner.swift) picks the output names, [`Probe`](../../Sources/QuickMP4Core/Probe.swift) reads the tracks, and [`Remux`](../../Sources/QuickMP4Core/Remux.swift) decides what happens to each track. Then one of two engines runs.
+1. Read the tracks and plan each one.
+2. Use the instant engine if it can do the job. Otherwise use FFmpeg.
+3. [Repair](#order-of-the-repairs) the new file.
+4. Decode up to five parts of it. If an instant file doesn't play, start again with FFmpeg. If an FFmpeg file doesn't play, say why and save nothing.
+5. Give it the final name.
+
+[`Remux`](../../Sources/QuickMP4Core/Remux.swift) holds the plan and this flow. [`Probe`](../../Sources/QuickMP4Core/Probe.swift) reads the tracks, and [`Validator`](../../Sources/QuickMP4Core/Validator.swift) does the check.
 
 ## Two engines
 
-- **Instant** ([`ZeroCopy`](../../Sources/QuickMP4Core/ZeroCopy.swift), [`Matroska`](../../Sources/QuickMP4Core/Matroska.swift)): clones the source with APFS, asks FFmpeg for a short template, and appends a full index that points at the frames already in the file.
-- **FFmpeg** ([`FFmpeg`](../../Sources/QuickMP4Core/FFmpeg.swift)): copies everything. It is the fallback for what the instant engine can't do, and the reference it is checked against.
+**FFmpeg** ([`FFmpeg`](../../Sources/QuickMP4Core/FFmpeg.swift)) copies everything. It can do every job, and it is the reference that instant results are compared with.
 
-When an instant result doesn't play, the file is converted again with FFmpeg.
+**Instant** ([`ZeroCopy`](../../Sources/QuickMP4Core/ZeroCopy.swift)) never copies the video. It clones the source with APFS, writes an MP4 header over the first bytes, and adds an index at the end that points at the frames already in the file. FFmpeg makes a short template for that index.
+
+```mermaid
+flowchart LR
+    subgraph mkv [Movie.mkv]
+        header[MKV header]
+        frames[Frames, fonts and the rest]
+    end
+    subgraph mp4 [Movie.mp4]
+        start[Small MP4 header]
+        shared[The same bytes, shared on disk]
+        index[Index and subtitle text]
+    end
+    header -. replaced by .-> start
+    frames == cloned ==> shared
+    shared ~~~ index
+    index -- points at each frame --> shared
+```
 
 ## Order of the repairs
 
-Both engines repair the new file in the same order. Each step relies on the one before it.
+Both engines repair the new file in this order. Each step relies on the one before it.
 
 1. [Dolby Vision](02_video.md#dolby-vision-profile-7)
 2. [Half pictures](02_video.md#half-pictures)
@@ -19,9 +41,7 @@ Both engines repair the new file in the same order. Each step relies on the one 
 4. [Seek points](02_video.md#seek-points)
 5. [Track length](02_video.md#track-length)
 6. [Sound](03_sound.md)
-7. Labels, languages and track flags, in [`MP4Finalizer`](../../Sources/QuickMP4Core/MP4Finalizer.swift)
-
-[`Validator`](../../Sources/QuickMP4Core/Validator.swift) then decodes up to five parts of the result. The file gets its final name last.
+7. Names, languages and track flags, in [`MP4Finalizer`](../../Sources/QuickMP4Core/MP4Finalizer.swift)
 
 ## Traps
 
@@ -30,4 +50,3 @@ Both engines repair the new file in the same order. Each step relies on the one 
 - Vision fails when several processes use it at once. `vision.lock` keeps it to one.
 - macOS allows few video decoders at once. `DecoderLimit` keeps it to six.
 - Scan the source, never a fresh clone. A clone doesn't share the file cache.
-- MKV and MP4 bytes can be damaged. Read them with bounds checks and throw an error.

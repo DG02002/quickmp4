@@ -3,9 +3,9 @@
 [Containers](#container-formats) · [Video](#video-codecs) · [Audio](#audio-codecs) · [Subtitles](#subtitles) · [References](#references)
 
 > [!TIP]
-> Check the container and the codecs inside it. QuickMP4 changes the container and keeps the original video codec.
+> Check the container and the codecs inside it. QuickMP4 changes the container and keeps the video codec. Sound marked **No** becomes FLAC.
 
-**Tested** means a file was made and decoded with macOS 27.3.1 on an M4 Mac. Other rows come from the references below.
+**Tested** means a real file was decoded with macOS 27.3.1 on an M4 Mac. Other rows come from the references below.
 
 ## Container formats
 
@@ -19,7 +19,7 @@
 | Apple Core Audio Format (`.caf`) | **Yes** |
 | Standalone FLAC (`.flac`) | **Yes** (macOS High Sierra 10.13 or later) |
 | HTTP Live Streaming (`.m3u8`) | **Yes** |
-| Material Exchange Format (`.mxf`) | **Yes** (requires Apple Pro Video Formats) |
+| Material Exchange Format (`.mxf`) | **Yes**[^pro] |
 | Matroska (`.mkv`, `.mka`, `.mks`) | No |
 | WebM (`.webm`) | No |
 | MPEG Transport Stream (`.ts`, `.m2ts`, `.mts`) | No |
@@ -39,6 +39,9 @@
 
 ## Video codecs
 
+> [!NOTE]
+> **macOS can decode VP9, but QuickTime Player doesn't use it.** Each app must first turn the decoder on with `VTRegisterSupplementalVideoDecoderIfAvailable`. In our test, every 8-bit and 10-bit frame decoded after that call, and none without it. We found no such call in QuickTime Player or the TV app, so QuickMP4 refuses VP9.
+
 | Codec | Compatibility |
 | :--- | :--- |
 | H.264 (AVC) SDR | **Yes**. Tested in 8-bit, 10-bit, 4:2:2, 4:4:4 and interlaced |
@@ -48,30 +51,32 @@
 | HEVC HLG | **Yes** |
 | HEVC HDR10+ | **Yes**. Tested |
 | HEVC Dolby Vision Profile 5 | **Yes**, with the `dvh1` tag. Tested |
-| HEVC Dolby Vision Profile 7 | **Yes**, after it is changed to Profile 8.1 or HDR10. Tested |
+| HEVC Dolby Vision Profile 7 | No. QuickMP4 [changes it](./faq.md#what-happens-to-dolby-vision) |
 | HEVC Dolby Vision Profile 8.1 | **Yes**. Tested |
 | HEVC Dolby Vision Profile 8.4 | **Yes**. Tested |
-| AV1 SDR | **Yes** (requires a Mac with an M3 chip or later). Tested in 8 and 10-bit |
-| AV1 HDR10 | **Yes** (requires a Mac with an M3 chip or later) |
-| AV1 HLG | **Yes** (requires a Mac with an M3 chip or later) |
-| AV1 Dolby Vision Profile 10 | **Yes** (requires a Mac with an M3 chip or later). Tested with profile 10.1 |
-| Apple ProRes (422, 422 HQ, 422 LT, 422 Proxy, 4444, 4444 XQ, RAW) | **Yes** (MOV container only) |
+| HEVC 3D (MV-HEVC), Dolby Vision Profile 20 | **Yes**. Tested |
+| H.264 3D (MVC) | **Yes**, in 2D only. Tested |
+| AV1 SDR | **Yes**[^m3]. Tested in 8 and 10-bit |
+| AV1 HDR10 and HDR10+ | **Yes**[^m3]. Tested |
+| AV1 HLG | **Yes**[^m3] |
+| AV1 Dolby Vision Profile 10 | **Yes**[^m3]. Tested with profile 10.1 |
+| Apple ProRes (422, 422 HQ, 422 LT, 422 Proxy, 4444, 4444 XQ, RAW) | **Yes**[^mov] |
 | Apple Animation (RLE) | **Yes** |
 | Apple Intermediate Codec (AIC) | **Yes** |
 | Motion JPEG (M-JPEG) | **Yes**. Tested |
-| Motion JPEG 2000 | **Yes** (MOV container only) |
+| Motion JPEG 2000 | **Yes**[^mov] |
 | DV, DVCPRO, DVCAM, and DVCPRO HD | **Yes** |
-| HDV | **Yes** (MOV container only) |
-| Uncompressed video (YUV and RGB) | **Yes** (MOV container only) |
-| Avid DNxHD and DNxHR | **Yes** (requires Apple Pro Video Formats) |
-| AVC-Intra (50, 100, 200) | **Yes** (requires Apple Pro Video Formats) |
-| XAVC and XF-AVC | **Yes** (requires Apple Pro Video Formats) |
-| XDCAM, XDCAM HD, and XDCAM EX | **Yes** (requires Apple Pro Video Formats) |
+| HDV | **Yes**[^mov] |
+| Uncompressed video (YUV and RGB) | **Yes**[^mov] |
+| Avid DNxHD and DNxHR | **Yes**[^pro] |
+| AVC-Intra (50, 100, 200) | **Yes**[^pro] |
+| XAVC and XF-AVC | **Yes**[^pro] |
+| XDCAM, XDCAM HD, and XDCAM EX | **Yes**[^pro] |
 | H.263 | **Yes** (3GP and MOV containers only) |
 | H.261 | No |
 | VC-1 | No |
 | VP8 | No. Tested |
-| VP9 | No. Tested. macOS decodes 8-bit and 10-bit VP9 only for apps that turn the decoder on. QuickTime Player and the TV app don't |
+| VP9 | No. Tested. See the note above |
 | VVC (H.266) | No |
 | EVC (MPEG-5 Part 1) | No |
 | LCEVC (MPEG-5 Part 2) | No |
@@ -100,7 +105,7 @@
 | Apple Lossless (ALAC) | **Yes**. Tested |
 | Dolby Digital (AC-3) | **Yes**. Tested |
 | Dolby Digital Plus (E-AC-3) | **Yes**. Tested |
-| Dolby Digital Plus with Atmos (E-AC-3 JOC) | **Yes** |
+| Dolby Digital Plus with Atmos (E-AC-3 JOC) | **Yes**. Tested |
 | MP3 (MPEG Audio Layer 3) | **Yes**. Tested. In MP4 it needs the `.mp3` label, which FFmpeg doesn't write |
 | Linear PCM (16-bit or 24-bit signed, 32-bit floating-point) | **Yes**. Little-endian also tested in MP4. Big-endian PCM in MP4 plays as noise or silence |
 | G.711 (µ-law and A-law) | **Yes** (WAV, AIFF, and MOV containers only) |
@@ -110,9 +115,7 @@
 | Opus | **Yes** in MP4, up to 8 channels. Tested |
 | Vorbis | No. Tested |
 | Speex | No |
-| DTS and DTS-HD High Resolution Audio | No. DTS tested |
-| DTS-HD Master Audio | No. Tested. QuickMP4 converts it to FLAC |
-| DTS:X | No |
+| DTS, DTS-HD and DTS:X | No. DTS and DTS-HD Master Audio tested |
 | Dolby TrueHD and MLP | No. TrueHD tested |
 | Dolby AC-4 | No |
 | MPEG Audio Layer 1 (MP1) | No |
@@ -134,18 +137,10 @@
 | :--- | :--- |
 | QuickTime timed text (`tx3g`) | **Yes** |
 | Closed captions (CEA-608 and CEA-708) | **Yes** |
-| SubRip (`.srt`) | **Yes** (requires conversion to `mov_text` / `tx3g`). Tested |
-| SubStation Alpha (`.ass`, `.ssa`) | **Yes** (requires conversion to `mov_text` / `tx3g`). Tested. Colors, fonts and positions are lost |
-| WebVTT (`.vtt`) | **Yes** (requires conversion to `mov_text` / `tx3g`) |
-| TTML, IMSC1, and SMPTE-TT (`.ttml`, `.xml`) | No |
-| SAMI (`.smi`) | No |
-| MicroDVD (`.sub`) | No |
-| SubViewer (`.sub`) | No |
-| PGS (Blu-ray bitmap) | No. QuickMP4 reads the pictures and saves them as text |
-| VobSub (DVD bitmap) | No. QuickMP4 reads the pictures and saves them as text |
-| DVB Subtitles | No |
-| XSUB (DivX bitmap) | No |
-| Ogg Kate and Ogg Writ | No |
+| SubRip, SubStation Alpha, WebVTT, TTML, SAMI, MicroDVD, SubViewer, Ogg Kate | No |
+| Pictures: PGS, VobSub, DVB, XSUB | No |
+
+QuickMP4 turns [most of these into timed text](./subtitles.md#formats).
 
 ## References
 
@@ -161,3 +156,7 @@
 - [Wikipedia: List of codecs](https://en.wikipedia.org/wiki/List_of_codecs)
 - [Wikipedia: List of open-source codecs](https://en.wikipedia.org/wiki/List_of_open-source_codecs)
 - [MP4 Registration Authority](https://mp4ra.org/)
+
+[^m3]: Needs a Mac with an M3 chip or later.
+[^mov]: Only in a MOV file.
+[^pro]: Needs Apple Pro Video Formats, a free download from Apple.

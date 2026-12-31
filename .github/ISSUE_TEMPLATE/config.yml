@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Known limits
+    url: https://github.com/DG02002/quickmp4/blob/main/docs/user/faq.md
+    about: See why some files are refused, and what is left out on purpose.

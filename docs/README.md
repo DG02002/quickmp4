@@ -1,15 +1,28 @@
 # QuickMP4 docs
 
-[Install](user/install.md) · [Command line](user/cli.md) · [Finder](user/finder.md) · [Subtitles](user/subtitles.md) · [What QuickTime Player can play](user/quicktime-player.md) · [FAQ and limits](user/faq.md)
+New here? Start with the [README](../README.md#install).
+
+## Using QuickMP4
+
+- [Finder and the menu bar](user/finder.md)
+- [Command line](user/cli.md): names, exit codes and logs
+- [Subtitles](user/subtitles.md): formats, languages and accuracy
+- [What QuickTime Player can play](user/quicktime-player.md)
+- [FAQ and known limits](user/faq.md)
 
 ## Working on QuickMP4
 
-[Development](operations/00_development.md) · [Contributing](../CONTRIBUTING.md) · [Documentation policy](../AGENTS.md#documentation)
+Read [CONTRIBUTING.md](../CONTRIBUTING.md) and [AGENTS.md](../AGENTS.md) first.
 
 ### Internals
 
-[Architecture](internals/01_architecture.md) · [Video](internals/02_video.md) · [Sound](internals/03_sound.md) · [Subtitles](internals/04_subtitles.md) · [Testing](internals/05_testing.md)
+- [Architecture](internals/01_architecture.md): the two engines and the order of the repairs
+- [Video](internals/02_video.md)
+- [Sound](internals/03_sound.md)
+- [Subtitles](internals/04_subtitles.md)
+- [Testing with real files](internals/05_testing.md)
 
 ### Runbooks
 
-[Release](operations/01_release.md)
+- [Development](operations/00_development.md)
+- [Release](operations/01_release.md)

@@ -1,6 +1,6 @@
 # Sound
 
-Sound that macOS can play is copied. The rest becomes FLAC. [`SoundRepair`](../../Sources/QuickMP4Core/SoundRepair.swift) then fixes what copied sound gets wrong in macOS.
+`CodecRules` decides what is copied and what becomes FLAC. [`SoundRepair`](../../Sources/QuickMP4Core/SoundRepair.swift) then fixes what copied sound gets wrong in macOS.
 
 ## Damaged AC-3 and E-AC-3
 

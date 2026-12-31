@@ -1,0 +1,20 @@
+name: An idea
+description: Another kind of source, or something that should be easier.
+type: Feature
+body:
+  - type: markdown
+    attributes:
+      value: "Check [what fits](https://github.com/DG02002/quickmp4/blob/main/CONTRIBUTING.md) first."
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What can't you do today?
+      description: Describe the problem, not the solution. Name the files or the situation.
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should happen instead?
