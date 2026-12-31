@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import Testing
+import VideoToolbox
 
 @testable import QuickMP4Core
 
@@ -31,6 +32,10 @@ enum Fixture {
   static func tones(_ layout: String, _ count: Int) -> [String] {
     let sources = (0..<count).map { "0.3*sin(2*PI*\(300 + 100 * $0)*t)" }.joined(separator: "|")
     return ["-f", "lavfi", "-i", "aevalsrc=\(sources):c=\(layout):s=48000:d=2"]
+  }
+
+  static func canPlay(_ codecs: [String]) -> Bool {
+    !codecs.contains("libsvtav1") || VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1)
   }
 
   static func make(_ url: URL, _ arguments: [String]) async throws {

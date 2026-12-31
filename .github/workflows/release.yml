@@ -1,0 +1,81 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check Swift
+        run: |
+          version=$(swift --version 2>&1)
+          echo "$version"
+          grep -q "Apple Swift version 6\.4" <<< "$version"
+
+      - name: Install FFmpeg
+        run: |
+          brew install ffmpeg
+          ffmpeg -version
+
+      - name: Lint
+        run: |
+          swift format lint --recursive --strict --parallel Package.swift Sources Tests
+          if grep -rnE '(^|[^:])//|/\*' Sources Tests; then exit 1; fi
+
+      - name: Test
+        run: swift test
+
+      - name: Build
+        run: |
+          flags=(-c release --arch arm64 -Xswiftc -cross-module-optimization)
+          swift build "${flags[@]}"
+          cp "$(swift build "${flags[@]}" --show-bin-path)/quickmp4" quickmp4
+          strip -x quickmp4
+          codesign --force --sign - quickmp4
+          codesign --verify --strict quickmp4
+
+      - name: Check the version
+        run: |
+          version=$(./quickmp4 --version)
+          echo "$version"
+          test "$version" = "quickmp4 $GITHUB_REF_NAME"
+
+      - name: Archive
+        run: |
+          tar -czf quickmp4-macos-arm64.tar.gz quickmp4
+          shasum -a 256 quickmp4-macos-arm64.tar.gz | tee quickmp4-macos-arm64.tar.gz.sha256
+          cat quickmp4-macos-arm64.tar.gz.sha256 >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: quickmp4-macos-arm64.tar.gz
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            quickmp4-macos-arm64.tar.gz quickmp4-macos-arm64.tar.gz.sha256 \
+            --verify-tag --generate-notes

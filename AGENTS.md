@@ -1,0 +1,58 @@
+# QuickMP4
+
+A Swift 6.4 command-line and menu bar tool for macOS 27 on Apple silicon. It makes MP4 files that QuickTime Player can play, without re-encoding video.
+
+## Rules
+
+- No comments in `Sources/` or `Tests/`. Only `Package.swift` has its tools version line.
+- No external Swift packages. FFmpeg and ffprobe are the only outside tools.
+- Never change an input file, and never replace a file without `--overwrite`.
+- Never say a file is fine because it opens. Decode it and check frames and sound.
+- Don't push, tag or publish unless asked. A `v1.2.3` tag starts a release.
+- Don't publish a speed figure without the file, the method and whether the source was cached.
+
+## Checks
+
+Run these before each commit:
+
+```sh
+swift format lint --recursive --strict --parallel Package.swift Sources Tests
+if grep -rnE '(^|[^:])//|/\*' Sources Tests; then exit 1; fi
+swift test
+swift build -c release --arch arm64 -Xswiftc -cross-module-optimization
+```
+
+- Command Line Tools are enough. Xcode isn't needed.
+- Don't add `-lto=llvm-thin`. The link step fails.
+- Don't write the comment check as `! grep`. `bash -e` ignores it.
+- The tests need FFmpeg and make their own short videos.
+
+| Variable | Use |
+| --- | --- |
+| `QUICKMP4_ENGINE=ffmpeg` | Skip the instant engine, to compare both |
+| `QUICKMP4_FFMPEG_PATH=<folder>` | Use another FFmpeg |
+| `QUICKMP4_PGS="eng=in.sup=out"` | Let the tests read real picture subtitle files |
+
+## How it works
+
+`Planner` picks the output names, `Probe` reads the tracks, and `Remux` decides what happens to each track. Then one of two engines runs:
+
+- **Instant** (`ZeroCopy`, `Matroska`): clones the source with APFS, asks FFmpeg for a short template, and appends a full index that points at the frames already in the file.
+- **FFmpeg** (`FFmpeg`): copies everything. It is the fallback for what the instant engine can't do, and the reference it is checked against.
+
+`MP4Finalizer` then writes labels, languages and track flags, `Validator` decodes parts of the result, and the file gets its final name last.
+
+Code that isn't obvious:
+
+- `main()` is synchronous, and async work starts with `Task.detached`. A plain `Task` with a blocking wait deadlocks.
+- Clean-up runs in `defer` inside `withTaskCancellationShield`, so Ctrl+C can't stop it halfway.
+- Vision fails when several processes use it at once. `vision.lock` keeps it to one.
+- macOS allows few video decoders at once. `DecoderLimit` keeps it to six.
+- Scan the source, never a fresh clone, because a clone doesn't share the file cache.
+- MKV and MP4 bytes can be damaged. Read them with bounds checks and throw an error.
+
+## Release
+
+1. Change `QuickMP4.version` in `Sources/QuickMP4Core/Version.swift` and commit.
+2. Push a tag with the same number, such as `v0.1.0`.
+3. Copy the SHA-256 from the release into `Formula/quickmp4.rb` in `DG02002/homebrew-tap`, together with the new `url`.

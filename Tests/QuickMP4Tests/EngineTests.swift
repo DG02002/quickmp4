@@ -76,6 +76,10 @@ struct EngineTests {
     let folder = try TestFolder()
     let source = folder.file(name)
     try await Fixture.make(source, Fixture.video + Fixture.tone + codecs)
+    guard Fixture.canPlay(codecs) else {
+      await #expect(throws: QuickMP4Error.self) { try await convert(source) }
+      return
+    }
     let decoded = try await decode(convert(source).url)
     #expect((48...49).contains(decoded.videoFrames))
     #expect(abs(decoded.frequency(0) - 440) <= 6)

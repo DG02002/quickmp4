@@ -55,6 +55,10 @@ struct ZeroCopyTests {
     let folder = try TestFolder()
     let source = folder.file("a.mkv")
     try await Fixture.make(source, Fixture.video + Self.sound + video + audio)
+    guard Fixture.canPlay(video) else {
+      await #expect(throws: QuickMP4Error.self) { try await convert(source) }
+      return
+    }
     let before = try Data(contentsOf: source)
     let result = try await convert(source)
     #expect(result.report.engine == .instant)

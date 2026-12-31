@@ -140,7 +140,7 @@ public enum QuickMP4Command {
       terminal.line(help)
       return 0
     case .version:
-      terminal.line("quickmp4 \(QuickMP4.version)")
+      terminal.line("quickmp4 v\(QuickMP4.version)")
       return 0
     case .completions:
       terminal.line(Completions.zsh)
