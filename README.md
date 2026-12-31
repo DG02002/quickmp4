@@ -17,15 +17,16 @@ QuickMP4 turns MKV, DVD, TV recordings and other videos into MP4 files that play
 > You need a Mac with Apple silicon, macOS 27 or later, and [Homebrew](https://brew.sh).
 
 ```sh
+brew trust --formula dg02002/tap/quickmp4
 brew install dg02002/tap/quickmp4
 quickmp4 --install-finder
 quickmp4 --doctor
 ```
 
-`--install-finder` adds QuickMP4 to Finder. `--doctor` checks everything QuickMP4 needs, and says how to fix what is missing.
+`brew trust` lets Homebrew load QuickMP4, which isn't one of its own formulae. `--install-finder` adds QuickMP4 to Finder. `--doctor` checks everything QuickMP4 needs, and says how to fix what is missing.
 
 <details>
-<summary>Update, remove, or fix an install that is refused</summary>
+<summary>Update or remove</summary>
 
 **Update**
 
@@ -38,12 +39,6 @@ brew upgrade dg02002/tap/quickmp4
 ```sh
 quickmp4 --uninstall-finder
 brew uninstall quickmp4
-```
-
-**Refused.** Homebrew can ask you to trust the formula first:
-
-```sh
-brew trust --formula dg02002/tap/quickmp4
 ```
 
 </details>
