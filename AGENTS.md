@@ -53,6 +53,8 @@ Both engines then repair the new file, in this order:
 - The AC-3 header describes the frame with the most channels, not the first one. Otherwise macOS plays 5.1 as stereo.
 - HE-AAC is named in the header. Otherwise macOS plays it at half the sample rate, and version 2 in mono.
 
+`SubtitleKinds` recognises commentary, SDH and forced-only text by comparing the subtitle tracks. Titles and flags always win, and a track that isn't clear stays unnamed. A track recognised as forced-only gets the name but not the forced flag, so it stays in the menu.
+
 `MP4Finalizer` then writes labels, languages and track flags, `Validator` decodes up to five parts of the result, and the file gets its final name last.
 
 Code that isn't obvious:

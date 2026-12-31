@@ -513,6 +513,7 @@ enum Converter {
     var pictureTrack = 0
     var files: [FFmpegJob.Subtitle] = []
     var kept: [PlannedSubtitle] = []
+    var texts: [[Cue]?] = []
     for (index, planned) in plan.subtitles.enumerated() {
       try Task.checkCancellation()
       var subtitle = planned
@@ -521,6 +522,7 @@ enum Converter {
       case .copy:
         files.append(.copy(streamIndex: subtitle.stream.index))
         kept.append(subtitle)
+        texts.append(nil)
         continue
       case .text(let known?):
         cues = known
@@ -557,6 +559,16 @@ enum Converter {
       try Data(SubtitleTimeline.srt(cues).utf8).write(to: url)
       files.append(.file(url))
       kept.append(subtitle)
+      texts.append(cues)
+    }
+    var roles = kept.map(\.role)
+    SubtitleKinds.describe(&roles, texts)
+    for (index, role) in roles.enumerated() where role != kept[index].role {
+      let name = Describe.subtitle(kept[index].stream, language: role.language)
+      let kind =
+        role.isForeignOnly ? "forced lines only" : role.isCommentary ? "commentary" : "SDH"
+      context.log.write("\(name): recognised as \(kind)")
+      kept[index].role = role
     }
     plan.subtitles = kept
     return files

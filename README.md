@@ -6,6 +6,7 @@ QuickMP4 turns MKV, MP4 and other videos into MP4 files that QuickTime Player, t
 - **Audio** is copied when macOS can play it. DTS, TrueHD and other formats it can't play are converted to FLAC.
 - **Text subtitles** such as SRT and ASS become MP4 text.
 - **Picture subtitles** from Blu-rays (PGS) and DVDs (VobSub) are read as text, on your Mac.
+- **Subtitle names** say Commentary, SDH or Forced. QuickMP4 uses the track's title and flags first, and compares the text of the tracks when they don't say.
 - **Chapters, languages and track names** are kept.
 
 Most MKVs convert instantly: QuickMP4 clones the file and adds an MP4 index that points at the video already in it. When that isn't possible, FFmpeg does the work.

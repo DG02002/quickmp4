@@ -193,6 +193,7 @@ struct SubtitleRole: Equatable, Sendable {
   var isHearingImpaired = false
   var isCommentary = false
   var isSigns = false
+  var isForeignOnly = false
   var pictureFormat: String?
 
   init() {}
@@ -269,6 +270,7 @@ enum Labeler {
         var parts: [String] = []
         if role.isSigns { parts.append("Signs & Songs") }
         if role.isCommentary { parts.append("Commentary") }
+        if role.isForeignOnly { parts.append("Forced") }
         if let format = role.pictureFormat { parts.append(format) }
         return Entry(
           language: role.language, detail: parts.isEmpty ? nil : parts.joined(separator: " "),
