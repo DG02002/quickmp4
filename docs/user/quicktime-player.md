@@ -1,4 +1,4 @@
-# QuickTime Player compatibility
+# What QuickTime Player can play
 
 [Containers](#container-formats) · [Video](#video-codecs) · [Audio](#audio-codecs) · [Subtitles](#subtitles) · [References](#references)
 
@@ -54,7 +54,7 @@
 | AV1 SDR | **Yes** (requires a Mac with an M3 chip or later). Tested in 8 and 10-bit |
 | AV1 HDR10 | **Yes** (requires a Mac with an M3 chip or later) |
 | AV1 HLG | **Yes** (requires a Mac with an M3 chip or later) |
-| AV1 Dolby Vision Profile 10 | **Yes** (requires a Mac with an M3 chip or later) |
+| AV1 Dolby Vision Profile 10 | **Yes** (requires a Mac with an M3 chip or later). Tested with profile 10.1 |
 | Apple ProRes (422, 422 HQ, 422 LT, 422 Proxy, 4444, 4444 XQ, RAW) | **Yes** (MOV container only) |
 | Apple Animation (RLE) | **Yes** |
 | Apple Intermediate Codec (AIC) | **Yes** |
@@ -71,7 +71,7 @@
 | H.261 | No |
 | VC-1 | No |
 | VP8 | No. Tested |
-| VP9 | No. Tested. macOS has a decoder, but each app must turn it on, and QuickTime Player doesn't |
+| VP9 | No. Tested. macOS decodes 8-bit and 10-bit VP9 only for apps that turn the decoder on. QuickTime Player and the TV app don't |
 | VVC (H.266) | No |
 | EVC (MPEG-5 Part 1) | No |
 | LCEVC (MPEG-5 Part 2) | No |
@@ -111,7 +111,7 @@
 | Vorbis | No. Tested |
 | Speex | No |
 | DTS and DTS-HD High Resolution Audio | No. DTS tested |
-| DTS-HD Master Audio | No |
+| DTS-HD Master Audio | No. Tested. QuickMP4 converts it to FLAC |
 | DTS:X | No |
 | Dolby TrueHD and MLP | No. TrueHD tested |
 | Dolby AC-4 | No |
@@ -141,8 +141,8 @@
 | SAMI (`.smi`) | No |
 | MicroDVD (`.sub`) | No |
 | SubViewer (`.sub`) | No |
-| PGS and SUP (Blu-ray bitmap) | No. QuickMP4 reads the pictures and saves them as text |
-| VobSub and DVD Sub (IDX and SUB) | No |
+| PGS (Blu-ray bitmap) | No. QuickMP4 reads the pictures and saves them as text |
+| VobSub (DVD bitmap) | No. QuickMP4 reads the pictures and saves them as text |
 | DVB Subtitles | No |
 | XSUB (DivX bitmap) | No |
 | Ogg Kate and Ogg Writ | No |

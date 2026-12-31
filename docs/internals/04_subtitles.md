@@ -1,0 +1,33 @@
+# Subtitles
+
+QuickTime Player shows only text, so everything becomes `tx3g`. The [user guide](../user/subtitles.md) lists formats, languages and accuracy.
+
+## Pictures
+
+[`PGS`](../../Sources/QuickMP4Core/PGS.swift) and [`VobSub`](../../Sources/QuickMP4Core/VobSub.swift) turn packets into the same picture type. [`TextReader`](../../Sources/QuickMP4Core/TextReader.swift) reads them with Vision.
+
+- Each picture is read at three sizes, and the readings vote on every word. One size alone makes more mistakes.
+- DVD files without a palette don't say which color is the text. The color that touches the background least is the inside of the letters.
+- Don't add a rule for one wrong word. Add one only for a pattern you have measured.
+- Vision drops the Chinese character `的` about half the time. The font, letter spacing, language correction and the Cantonese model make no difference.
+
+## Borrowed languages
+
+Vision has no model for some languages. `PictureLanguage` borrows a close one and checks the letters against the real alphabet:
+
+| Language | Borrows |
+| --- | --- |
+| Bosnian, Croatian, Slovenian | Czech |
+| Bulgarian | Russian |
+| Estonian | Finnish |
+| Hungarian | Automatic detection |
+
+Don't add a language without running the [accuracy test](05_testing.md#subtitle-accuracy) and putting its result in the user guide.
+
+## Names
+
+[`SubtitleKinds`](../../Sources/QuickMP4Core/SubtitleKinds.swift) recognises commentary, SDH and forced-only text by comparing the tracks.
+
+- Titles and flags always win. A track that isn't clear stays unnamed.
+- A track recognised as forced-only gets the name but not the forced flag, so it stays in the menu.
+- Translator credits look like speaker names. A speaker must be named twice, or named by another language at the same moment.
