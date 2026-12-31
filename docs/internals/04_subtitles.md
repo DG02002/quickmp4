@@ -6,7 +6,27 @@ The [user guide](../user/subtitles.md) lists formats, languages and accuracy.
 
 [`PGS`](../../Sources/QuickMP4Core/PGS.swift) and [`VobSub`](../../Sources/QuickMP4Core/VobSub.swift) turn packets into the same picture type. [`TextReader`](../../Sources/QuickMP4Core/TextReader.swift) reads them with Vision.
 
-- Each picture is read at three sizes, and the readings vote on every word. One size alone makes more mistakes.
+```mermaid
+flowchart LR
+    subgraph mkv [Movie.mkv]
+        picture[Subtitle picture]
+    end
+    subgraph vision [Vision reads it three times]
+        small[Smaller]
+        normal[Normal size]
+        large[Larger]
+    end
+    subgraph mp4 [Movie.mp4]
+        text[Text]
+    end
+    picture --> small & normal & large
+    small --> text
+    normal -- vote on each word --> text
+    large --> text
+```
+
+One size alone makes more mistakes.
+
 - DVD files without a palette don't say which color is the text. The color that touches the background least is the inside of the letters.
 - Don't add a rule for one wrong word. Add one only for a pattern you have measured.
 - Vision skips the Chinese character `的`. The font, letter spacing, language correction and the Cantonese model make no difference.
