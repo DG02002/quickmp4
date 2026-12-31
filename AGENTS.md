@@ -74,7 +74,3 @@ Run [`scripts/check.sh`](scripts/check.sh) before each commit. A release runs th
 ## Documentation
 
 Correct outdated guidance in place. Most changes need no new docs.
-
-- Link to source. Skip field lists and change summaries.
-- Write short sentences in plain words. Say what doesn't work as clearly as what does.
-- Keep plans, research and cloned repositories in `.temps/`, which Git ignores.

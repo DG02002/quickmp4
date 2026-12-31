@@ -8,6 +8,21 @@ The [checks](../operations/00_development.md) make their own short videos. Real 
 - Test the cause, not one sample. Build the smallest file that has the problem.
 - Give new parsers random bytes. They must throw or carry on.
 
+## Where to find files
+
+Open the page first, then copy the link to a media file.
+
+- [HEVC Videos](https://lf-tk-sg.ibytedtos.com/obj/tcs-client-sg/resources/video_demo_hevc.html)
+- [MPEG-H Audio](https://mpegh.com/academy/testing-and-qa/)
+- [Dolby AC-4 Online Delivery Kit](https://ott.dolby.com/OnDelKits/AC-4/Dolby_AC-4_Online_Delivery_Kit_1.5/help_files/topics/kit_wrapper_MP4_multiplexed_streams.html)
+- [PeterPee Atmos](https://www.peterpee.com/demo)
+- [Kodi Samples](https://kodi.wiki/view/Samples)
+- [Netflix Open Content](https://opencontent.netflix.com/)
+- [Jellyfin Test Videos](https://repo.jellyfin.org/test-videos/)
+- [4K-8K Dolby Vision Samples by Salty01](https://drive.google.com/drive/folders/1yAq-jgsb8pYa92PnGZkxyEV0E3VVkhiC)
+- [Surround Sound by Buzz\*Buzz_Buzz\*](https://drive.google.com/drive/folders/1JxmeedtAtgmoafXv9rroiDOS2vEX7N4b)
+- [Dolby Vision, Atmos, DTS-X Demos](https://1drv.ms/f/c/999a020cf5718098/EobEBJqZ92ZFipImX5WugTUB7xX5r5ko-omYcTJQ9chLPA)
+
 ## Switches
 
 | Variable | Use |
