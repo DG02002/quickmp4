@@ -28,16 +28,19 @@ struct JoinedVideo {
   let tools: Tools
   let workspace: URL
 
-  func repair(_ file: URL, _ moov: inout MP4Box) async throws -> Int {
-    guard let position = moov.children.firstIndex(where: { $0.handler == "vide" }) else { return 1 }
+  func repair(_ file: URL, _ moov: inout MP4Box) async throws -> Int? {
+    guard let position = moov.children.firstIndex(where: { $0.handler == "vide" }) else {
+      return nil
+    }
     var track = moov.children[position]
     let table = try SampleTable(track)
     let source = try ReadableFile(file)
     let keyframes = table.keyframes ?? Array(table.sizes.indices)
-    guard table.descriptionCount == 1, let first = keyframes.first else { return 1 }
+    guard table.descriptionCount == 1, let first = keyframes.first else { return nil }
     let description = try track.require("mdia", "minf", "stbl", "stsd").data
-    guard let original = try MP4Box.parse(Array(description.dropFirst(8))).first else { return 1 }
-    var current = parameterSet(inConfiguration: original)
+    guard let original = try MP4Box.parse(Array(description.dropFirst(8))).first else { return nil }
+    let header = parameterSet(inConfiguration: original)
+    var current = header
     var changes: [(sample: Int, settings: [UInt8]?, keyframe: Int?)] = [(0, current, nil)]
     var isFirst = true
     for sample in keyframes {
@@ -58,7 +61,7 @@ struct JoinedVideo {
     changes = changes.reduce(into: []) { list, change in
       if list.last?.settings != change.settings { list.append(change) }
     }
-    guard changes.count > 1 else { return 1 }
+    guard changes.count > 1 || changes[0].settings != header else { return nil }
 
     var known: [[UInt8]?] = []
     var entries: [MP4Box] = []

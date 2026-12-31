@@ -40,7 +40,13 @@ swift build -c release --arch arm64 -Xswiftc -cross-module-optimization
 - **Instant** (`ZeroCopy`, `Matroska`): clones the source with APFS, asks FFmpeg for a short template, and appends a full index that points at the frames already in the file.
 - **FFmpeg** (`FFmpeg`): copies everything. It is the fallback for what the instant engine can't do, and the reference it is checked against.
 
-`MP4Finalizer` then writes labels, languages and track flags, `Validator` decodes parts of the result, and the file gets its final name last.
+Both engines then repair the index of the new file, in this order:
+
+1. `FieldJoiner` joins H.264 half pictures that are stored as two frames. An MP4 frame must hold both.
+2. `JoinedVideo` reads the video settings from the frames when the header lacks them or they change.
+3. `SeekPoints` marks where players may start. Open keyframes go in `stps`, because macOS shows wrong pictures when they are in `stss`. Keyframes that macOS can't start from are left out. `FrameTrimmer` drops opening frames that can't be decoded.
+
+`MP4Finalizer` then writes labels, languages and track flags, `Validator` decodes up to five parts of the result, and the file gets its final name last.
 
 Code that isn't obvious:
 
@@ -49,6 +55,7 @@ Code that isn't obvious:
 - Vision fails when several processes use it at once. `vision.lock` keeps it to one.
 - macOS allows few video decoders at once. `DecoderLimit` keeps it to six.
 - Scan the source, never a fresh clone, because a clone doesn't share the file cache.
+- When an instant result doesn't play, the file is converted again with FFmpeg.
 - MKV and MP4 bytes can be damaged. Read them with bounds checks and throw an error.
 
 ## Release

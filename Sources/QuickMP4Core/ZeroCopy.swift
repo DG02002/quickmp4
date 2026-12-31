@@ -16,7 +16,7 @@ struct TrackTables {
   var delay: Int
 
   private static let replaced: Set<FourCC> = [
-    "stts", "ctts", "stss", "stsz", "stco", "co64", "stsc", "sdtp", "cslg",
+    "stts", "ctts", "stss", "stps", "stsz", "stco", "co64", "stsc", "sdtp", "cslg",
   ]
   private static let tolerance = 2
 
@@ -41,7 +41,7 @@ struct TrackTables {
       boxes.append(
         MP4Table.runs("ctts", zip(frames, shown).map { ($0.time - $1 + delay) * scale }))
     }
-    boxes.append(MP4Table.syncSamples(Array(keyframes)))
+    boxes.append(MP4Table.samples("stss", Array(keyframes)))
     return TrackTables(
       boxes: boxes, mediaDuration: durations.reduce(0, +) * scale, mediaStart: delay * scale,
       shownDuration: durations.reduce(0, +) * scale, delay: first - start)
@@ -124,19 +124,7 @@ struct TrackTables {
       let layout = TimedHeader(header)
       try header.data.put(shown + wait, at: layout.trackDuration, bytes: layout.durationBytes)
     }
-    var edits: [(duration: Int, start: Int)] = [(shown, mediaStart)]
-    if wait > 0 { edits.insert((wait, -1), at: 0) }
-    var list: [UInt8] = []
-    list.add32(1 << 24)
-    list.add32(edits.count)
-    for edit in edits {
-      list.add64(edit.duration)
-      list.add64(edit.start)
-      list.add32(1 << 16)
-    }
-    track.removeAll(["edts"])
-    let position = track.children.firstIndex { $0.type == "tkhd" } ?? 0
-    track.children.insert(MP4Box("edts", children: [MP4Box("elst", list)]), at: position + 1)
+    MP4Table.setEdits(&track, wait: wait, duration: shown, start: mediaStart)
     return shown + wait
   }
 }
@@ -157,13 +145,11 @@ struct InstantFile {
     let original = source.resolvingSymlinksInPath().path(percentEncoded: false)
     try POSIX.clone(original, to: path)
     try POSIX.resetAttributes(path, quarantineFrom: original)
-    let index = moov.serialized()
     let file = try WritableFile(existing: output)
     for patch in patches { try file.write(patch.bytes, at: patch.offset) }
     try file.write(tail, at: end)
-    try file.write(index, at: end + tail.count)
-    try file.truncate(at: end + tail.count + index.count)
-    return tail.count + index.count + patches.reduce(0) { $0 + $1.bytes.count }
+    try file.truncate(at: end + tail.count)
+    return tail.count + patches.reduce(0) { $0 + $1.bytes.count }
   }
 }
 

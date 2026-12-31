@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Testing
 
@@ -90,6 +91,37 @@ struct ZeroCopyTests {
     let decoded = try await decode(result.url)
     #expect(decoded.videoFrames == 48, "\(decoded.frameTimes)")
     #expect(abs(decoded.frequency(1) - 400) <= 6)
+  }
+
+  @Test(arguments: ["libx264", "libx265"], [true, false])
+  func findsSettingsInsideTheFrames(_ encoder: String, isEmpty: Bool) async throws {
+    let folder = try TestFolder()
+    let original = folder.file("a.mkv")
+    let other = folder.file("o.mkv")
+    let source = folder.file("b.mkv")
+    let settings =
+      encoder == "libx264"
+      ? ["-x264-params", "repeat-headers=1"]
+      : ["-x265-params", "repeat-headers=1:log-level=none"]
+    let codec = ["-c:v", encoder, "-preset", "ultrafast"] + settings
+    try await Fixture.make(original, Fixture.video + Self.sound + codec + Self.dolby)
+    try await Fixture.make(other, Fixture.video + ["-vf", "scale=640:360"] + codec)
+    let header = try #require(
+      try await MatroskaScanner.scan(other).tracks.first { $0.isVideo }?.privateData)
+    let empty = encoder == "libx264" ? header.prefix(5) + [0xE0, 0] : header.prefix(22) + [0]
+    try await MatroskaBuilder(videoSettings: isEmpty ? Array(empty) : header)
+      .write(original, to: source)
+    for usesOnlyFFmpeg in [true, false] {
+      let result = try await convert(
+        source, options: ConversionOptions(overwrite: true, usesOnlyFFmpeg: usesOnlyFFmpeg))
+      #expect((result.report.engine == .instant) != usesOnlyFFmpeg)
+      try await Self.expectSame(original, result.url)
+      #expect(try await decode(result.url).videoFrames == 48)
+      let asset = AVURLAsset(url: result.url)
+      let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
+      let format = try #require(try await track.load(.formatDescriptions).first)
+      #expect(CMVideoFormatDescriptionGetDimensions(format).width == 320)
+    }
   }
 
   @Test func convertsStrippedHeadersWithFFmpeg() async throws {

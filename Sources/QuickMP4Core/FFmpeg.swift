@@ -47,7 +47,7 @@ struct FFmpegJob: Sendable {
     } else {
       maps += ["-map_chapters", "-1"]
     }
-    list += maps + ["-map_metadata", "0", "-dn", "-c", "copy"]
+    list += maps + ["-map_metadata", "0", "-dn", "-c", "copy", "-copyinkf:v"]
     if let videoTag { list += ["-tag:v", videoTag] }
     if let videoFilter { list += ["-bsf:v", videoFilter] }
     for (index, track) in audio.enumerated() {

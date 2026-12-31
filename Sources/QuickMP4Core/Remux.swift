@@ -426,8 +426,18 @@ enum Converter {
       bytesWritten = try ReadableFile(output).size
     }
     onProgress(ConversionProgress(stage: .checking, fraction: 1))
-    try await Validator.check(
-      output, audioNames: plan.audio.map { CodecRules.audioName($0.stream.codec) })
+    do {
+      let isComplete = try await Validator.check(
+        output, audioNames: plan.audio.map { CodecRules.audioName($0.stream.codec) },
+        allowDamaged: context.options.allowDamaged)
+      if !isComplete { plan.notes.append("macOS can't play some parts of this video.") }
+    } catch let failure as QuickMP4Error where plan.engine == .instant {
+      context.log.write("The instant result doesn't play: \(failure.message)")
+      workspace.remove()
+      let slower = try await ConversionPlanner.plan(
+        plan.source, to: plan.destination, context, obstacle: "the instant result didn't play")
+      return try await convert(slower, context, onProgress: onProgress)
+    }
     try Task.checkCancellation()
     let source = plan.source.resolvingSymlinksInPath().path(percentEncoded: false)
     try POSIX.resetAttributes(output.path(percentEncoded: false), quarantineFrom: source)
@@ -605,7 +615,7 @@ enum Converter {
     _ plan: ConversionPlan, _ subtitles: [FFmpegJob.Subtitle], _ chapters: URL?, _ output: URL,
     _ workspace: Workspace, _ context: ConversionContext
   ) async throws -> Int {
-    var file: InstantFile
+    let file: InstantFile
     if plan.matroska == nil {
       file = try InstantMP4.build(plan)
     } else {
@@ -620,49 +630,59 @@ enum Converter {
       plan.matroska == nil
       ? ([plan.video.trackID] + plan.audio.map(\.stream.trackID)
         + plan.subtitles.map(\.stream.trackID)).compactMap { $0 } : nil
-    try await finalize(
-      plan, &file.moov, media: plan.source, trackIDs: identifiers, workspace, context)
     try Task.checkCancellation()
-    return try file.write(source: plan.source, to: output)
+    let changed = try file.write(source: plan.source, to: output)
+    let added = try await finalize(
+      plan, file.moov, output, trackIDs: identifiers, workspace, context)
+    return changed + added
   }
 
   private static func finalizeFFmpeg(
     _ plan: ConversionPlan, _ output: URL, _ workspace: Workspace, _ context: ConversionContext
   ) async throws {
-    guard var moov = try MP4Finalizer.readIndex(ReadableFile(output)) else {
-      throw QuickMP4Error("The new file has no index.")
-    }
+    var moov = try MP4Finalizer.removeIndex(from: output)
     try checkFrameCounts(plan, moov, context.options)
+    try restoreTimes(plan, &moov)
     if usesInlineSettings(plan), let tag = plan.videoTag,
       let position = moov.children.firstIndex(where: { $0.handler == "vide" })
     {
       try MP4Finalizer.updateSampleEntries(&moov.children[position]) { $0.type = FourCC(tag) }
     }
-    try await finalize(plan, &moov, media: output, trackIDs: nil, workspace, context)
-    let finished = moov
-    try MP4Finalizer.rewriteIndex(of: output) { $0 = finished }
+    _ = try await finalize(plan, moov, output, trackIDs: nil, workspace, context)
   }
 
   private static func finalize(
-    _ plan: ConversionPlan, _ moov: inout MP4Box, media: URL, trackIDs: [Int]?,
+    _ plan: ConversionPlan, _ index: MP4Box, _ output: URL, trackIDs: [Int]?,
     _ workspace: Workspace, _ context: ConversionContext
-  ) async throws {
+  ) async throws -> Int {
+    var moov = index
+    var bytesMoved = 0
+    if plan.video.codec == "h264", let result = try FieldJoiner.join(&moov, media: output) {
+      bytesMoved = result.bytesMoved
+      context.log.write(
+        "Half pictures joined: \(result.joined), \(result.bytesMoved) bytes moved")
+    }
     if let codec = JoinedVideo.Codec(rawValue: plan.video.codec), let tag = plan.videoTag {
       let count = try await JoinedVideo(
         codec: codec, tag: tag, tools: context.tools, workspace: workspace.folder
-      ).repair(media, &moov)
-      if count > 1 {
-        context.log.write("Joined video with \(count) different settings")
-        if plan.engine != .instant { try restoreTimes(plan, &moov) }
+      ).repair(output, &moov)
+      if let count {
+        context.log.write("Video settings read from the frames: \(count)")
       }
+    }
+    if let points = try SeekPoints.mark(&moov, media: output, codec: plan.video.codec) {
+      context.log.write(
+        "Seek points: \(points.full) full, \(points.partial) partial, "
+          + "\(points.unusable) left out, \(points.removedFrames) opening frames removed")
     }
     let labels =
       [TrackLabel(kind: .video)] + Labeler.audio(plan.audio.map(\.role))
       + Labeler.subtitles(plan.subtitles.map(\.role))
-    let index = IndexPlan(
+    let labeling = IndexPlan(
       labels: labels, trackIDs: trackIDs, audioCodecs: plan.audio.map { copiedCodec($0) },
       chapterLanguage: plan.chapters.language, locationMetadata: try locationMetadata(plan))
-    try MP4Finalizer.apply(index, to: &moov)
+    try MP4Finalizer.apply(labeling, to: &moov)
+    return try MP4Finalizer.addIndex(moov, to: output) + bytesMoved
   }
 
   private static func separated(_ frames: [MatroskaFrame]) -> [MatroskaFrame] {

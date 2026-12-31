@@ -234,6 +234,13 @@ extension MP4Box {
     return max(1, try header.data.u32(TimedHeader(header).timescale))
   }
 
+  func mediaDuration() throws -> Int {
+    let header = try require("mdia", "mdhd")
+    let layout = TimedHeader(header)
+    return try layout.isLong
+      ? header.data.u64(layout.mediaDuration) : header.data.u32(layout.mediaDuration)
+  }
+
   func movieTimescale() throws -> Int {
     let header = try require("mvhd")
     return max(1, try header.data.u32(TimedHeader(header).timescale))
@@ -293,13 +300,16 @@ struct SampleTable {
     sizes = try SampleTable.sizes(table.require("stsz").data)
     offsets = try SampleTable.offsets(table, sizes: sizes)
     descriptionCount = try table.require("stsd").data.u32(4)
-    if let sync = table.first("stss")?.data {
-      let count = try sync.u32(4)
-      try SampleTable.check(sync, entries: count, bytes: 4)
-      keyframes = try (0..<count).map { try sync.u32(8 + 4 * $0) - 1 }
-        .filter { [sizes] in sizes.indices.contains($0) }
-    } else {
+    if table.first("stss") == nil {
       keyframes = nil
+    } else {
+      var samples: Set<Int> = []
+      for data in [table.first("stss"), table.first("stps")].compactMap({ $0?.data }) {
+        let count = try data.u32(4)
+        try SampleTable.check(data, entries: count, bytes: 4)
+        for index in 0..<count { samples.insert(try data.u32(8 + 4 * index) - 1) }
+      }
+      keyframes = samples.filter { [sizes] in sizes.indices.contains($0) }.sorted()
     }
     let runs = try SampleTable.runs(table.require("stts").data)
     var time = 0
@@ -388,6 +398,42 @@ struct SampleTable {
   }
 }
 
+struct TrackEdits {
+  struct Entry {
+    var duration: Int
+    var start: Int?
+  }
+
+  private(set) var entries: [Entry] = []
+
+  init(_ track: MP4Box) throws {
+    guard let list = track.descendant("edts", "elst")?.data else { return }
+    let isLong = list.first == 1
+    let size = isLong ? 20 : 12
+    let count = try list.u32(4)
+    guard list.count >= 8, count <= (list.count - 8) / size else {
+      throw QuickMP4Error("The MP4 index is damaged.")
+    }
+    entries = try (0..<count).map { index in
+      let offset = 8 + index * size
+      let duration = try isLong ? list.u64(offset) : list.u32(offset)
+      let time =
+        isLong
+        ? Int(Int64(bitPattern: try list.integer(at: offset + 8, bytes: 8)))
+        : Int(Int32(truncatingIfNeeded: try list.u32(offset + 4)))
+      return Entry(duration: duration, start: time < 0 ? nil : time)
+    }
+  }
+
+  var simple: (wait: Int, duration: Int, start: Int)? {
+    let isWaiting = entries.count == 2 && entries[0].start == nil
+    guard entries.count == 1 || isWaiting, let last = entries.last, let start = last.start,
+      last.duration > 0
+    else { return nil }
+    return (isWaiting ? entries[0].duration : 0, last.duration, start)
+  }
+}
+
 enum MP4Table {
   static func runs(_ type: FourCC, _ values: [Int]) -> MP4Box {
     var runs: [(count: Int, value: Int)] = []
@@ -409,12 +455,28 @@ enum MP4Table {
     return MP4Box(type, data)
   }
 
-  static func syncSamples(_ samples: [Int]) -> MP4Box {
+  static func setEdits(_ track: inout MP4Box, wait: Int, duration: Int, start: Int) {
+    var edits = [(duration: duration, start: start)]
+    if wait > 0 { edits.insert((wait, -1), at: 0) }
+    var list: [UInt8] = []
+    list.add32(1 << 24)
+    list.add32(edits.count)
+    for edit in edits {
+      list.add64(edit.duration)
+      list.add64(edit.start)
+      list.add32(1 << 16)
+    }
+    track.removeAll(["edts"])
+    let position = track.children.firstIndex { $0.type == "tkhd" } ?? 0
+    track.children.insert(MP4Box("edts", children: [MP4Box("elst", list)]), at: position + 1)
+  }
+
+  static func samples(_ type: FourCC, _ samples: [Int]) -> MP4Box {
     var data: [UInt8] = []
     data.add32(0)
     data.add32(samples.count)
     for sample in samples { data.add32(sample + 1) }
-    return MP4Box("stss", data)
+    return MP4Box(type, data)
   }
 
   static func sizes(_ sizes: [Int]) -> MP4Box {

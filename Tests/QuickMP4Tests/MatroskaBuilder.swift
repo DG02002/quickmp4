@@ -15,6 +15,9 @@ struct MatroskaBuilder {
   var lacing = Lacing.none
   var strippedBytes = 0
   var gap = 0
+  var videoSettings: [UInt8]?
+  var skippedFrames = 0
+  var damagedFrames = 0..<0
 
   static func element(_ id: Int, _ body: [UInt8], isUnknown: Bool = false) -> [UInt8] {
     var bytes: [UInt8] = []
@@ -41,7 +44,8 @@ struct MatroskaBuilder {
       var entry =
         Self.number(0xD7, track.number) + Self.number(0x73C5, track.number + 100)
         + Self.number(0x83, track.type) + Self.element(0x86, Array(track.codec.utf8))
-      if !track.privateData.isEmpty { entry += Self.element(0x63A2, track.privateData) }
+      let settings = track.isVideo ? videoSettings ?? track.privateData : track.privateData
+      if !settings.isEmpty { entry += Self.element(0x63A2, settings) }
       if track.isVideo {
         entry += Self.element(0xE0, Self.number(0xB0, 320) + Self.number(0xBA, 180))
       } else {
@@ -61,7 +65,8 @@ struct MatroskaBuilder {
     var clusters: [Int: [UInt8]] = [:]
     for track in original.tracks where track.isVideo || track.isAudio {
       let group = track.isAudio && lacing != .none ? 4 : 1
-      let frames = original.frames[track.number] ?? []
+      let frames = Array(
+        (original.frames[track.number] ?? []).dropFirst(track.isVideo ? skippedFrames : 0))
       var second = 0
       for start in stride(from: 0, to: frames.count, by: group) {
         let part = frames[start..<min(start + group, frames.count)]
@@ -70,7 +75,9 @@ struct MatroskaBuilder {
         second = max(second, time / 1000)
         let payloads = try part.map { frame in
           let bytes = try file.read(at: frame.offset, count: frame.size)
-          return track.isAudio ? Array(bytes.dropFirst(strippedBytes)) : bytes
+          if track.isAudio { return Array(bytes.dropFirst(strippedBytes)) }
+          guard damagedFrames.contains(start) else { return bytes }
+          return bytes.prefix(5) + [UInt8](repeating: 0xFF, count: bytes.count - 5)
         }
         let block = block(
           payloads, track: track.number, time: time - second * 1000, isKeyframe: first.isKeyframe)

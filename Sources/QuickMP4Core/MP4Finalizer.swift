@@ -9,20 +9,19 @@ struct IndexPlan: Sendable {
 }
 
 enum MP4Finalizer {
-  static func rewriteIndex(of url: URL, _ change: (inout MP4Box) throws -> Void) throws {
+  static func removeIndex(from url: URL) throws -> MP4Box {
     let file = try ReadableFile(url)
-    let boxes = try TopLevelBox.list(file)
-    guard let last = boxes.last, last.type == "moov" else {
-      throw QuickMP4Error("The new file has no index at its end.")
-    }
-    guard var moov = try readIndex(file, last) else {
-      throw QuickMP4Error("The new file's index can't be read.")
-    }
-    try change(&moov)
+    guard let last = try TopLevelBox.list(file).last, last.type == "moov",
+      let moov = try readIndex(file, last)
+    else { throw QuickMP4Error("The new file has no index at its end.") }
+    try WritableFile(existing: url).truncate(at: last.offset)
+    return moov
+  }
+
+  static func addIndex(_ moov: MP4Box, to url: URL) throws -> Int {
     let bytes = moov.serialized()
-    let output = try WritableFile(existing: url)
-    try output.write(bytes, at: last.offset)
-    try output.truncate(at: last.offset + bytes.count)
+    try WritableFile(existing: url).write(bytes, at: ReadableFile(url).size)
+    return bytes.count
   }
 
   static func readIndex(_ file: ReadableFile) throws -> MP4Box? {
