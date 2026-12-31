@@ -45,7 +45,7 @@ Both engines repair the new file in this order. Each step relies on the one befo
 
 ## The check
 
-[`Validator`](../../Sources/QuickMP4Core/Validator.swift) decodes the new file with [AVFoundation](https://developer.apple.com/documentation/avfoundation/avassetreader), Apple's media framework. QuickTime Player and the TV app are built on it too, so it is the closest test to a real player.
+[`Validator`](../../Sources/QuickMP4Core/Validator.swift) decodes the new file with [AVFoundation](https://developer.apple.com/documentation/avfoundation/avassetreader), Apple's media framework. QuickTime Player and the Apple TV app are built on it too, so it is the closest test to a real player.
 
 It decodes up to 12 frames at each of up to five places, and the start of every audio track. Decoding everything would take away the speed, so damage between those places isn't found. The file is refused when fewer than half of the places play.
 

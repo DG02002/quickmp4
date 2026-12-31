@@ -1,6 +1,6 @@
 <h1 align="center">QuickMP4</h1>
 
-<p align="center">Make any video play in QuickTime Player, without re-encoding it.</p>
+<p align="center">Make your videos play in QuickTime Player and Apple TV, without re-encoding them.</p>
 
 <p align="center">
   <a href="#install"><strong>Install</strong></a> ·
@@ -9,7 +9,7 @@
   <a href="./docs/user/faq.md">FAQ and limits</a>
 </p>
 
-QuickMP4 turns MKV, DVD, TV recordings and other videos into MP4 files for QuickTime Player, the Apple TV app and Finder. Most MKVs convert instantly. Your original files are only read, never changed.
+QuickMP4 turns MKV, DVD, TV recordings and other videos into MP4 files that open in Apple's own apps, and in Finder's preview. Most MKVs convert instantly. Your original files are only read, never changed.
 
 ## Install
 
@@ -66,7 +66,7 @@ You can also convert from [Finder's right-click menu](./docs/user/finder.md). Fo
 | Chapters, languages and track names | Kept |
 | Cover art | Left out on purpose |
 
-Some videos [can't be converted](./docs/user/faq.md#why-was-my-file-refused), because QuickTime Player can't play them.
+Some videos [can't be converted](./docs/user/faq.md#why-was-my-file-refused), because Apple's players can't play them.
 
 ## Contributing
 

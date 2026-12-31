@@ -1,13 +1,17 @@
-# What QuickTime Player can play
+# What Apple's players can play
+
+This page covers QuickTime Player and the Apple TV app on a Mac. Both are built on AVFoundation, Apple's media framework, so the codec tables count for both.
 
 [Containers](#container-formats) · [Video](#video-codecs) · [Audio](#audio-codecs) · [Subtitles](#subtitles) · [References](#references)
 
 > [!TIP]
 > Check the container and the codecs inside it. QuickMP4 changes the container and keeps the video codec. Sound marked **No** becomes FLAC.
 
-**Tested** means a real file was decoded with macOS 27.3.1 on an M4 Mac. Other rows come from the references below.
+**Tested** means AVFoundation decoded a real file, with macOS 27.3.1 on an M4 Mac. We haven't tried every row in each app. Other rows come from the references below.
 
 ## Container formats
+
+These are for QuickTime Player. For videos, the Apple TV app opens only MP4 and MOV.
 
 | Container | Compatibility |
 | :--- | :--- |
@@ -40,7 +44,7 @@
 ## Video codecs
 
 > [!NOTE]
-> **macOS can decode VP9, but QuickTime Player doesn't use it.** Each app must first turn the decoder on with `VTRegisterSupplementalVideoDecoderIfAvailable`, from Apple's Video Toolbox framework. In our test, every 8-bit and 10-bit frame decoded after that call, and none without it. We found no such call in QuickTime Player or the TV app, so QuickMP4 refuses VP9.
+> **macOS can decode VP9, but Apple's players don't use it.** Each app must first turn the decoder on with `VTRegisterSupplementalVideoDecoderIfAvailable`, from Apple's Video Toolbox framework. In our test, every 8-bit and 10-bit frame decoded after that call, and none without it. We found no such call in QuickTime Player or the Apple TV app, so QuickMP4 refuses VP9.
 
 | Codec | Compatibility |
 | :--- | :--- |

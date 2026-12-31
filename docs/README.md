@@ -7,7 +7,7 @@ New here? Start with the [README](../README.md#install).
 - [Finder and the menu bar](user/finder.md)
 - [Command line](user/cli.md): names, exit codes and logs
 - [Subtitles](user/subtitles.md): formats, languages and accuracy
-- [What QuickTime Player can play](user/quicktime-player.md)
+- [What Apple's players can play](user/playback.md): containers, video, sound and subtitles
 - [FAQ and known limits](user/faq.md)
 
 ## Working on QuickMP4

@@ -82,7 +82,7 @@ public enum QuickMP4Command {
   private static let canceledStatus: Int32 = 130
 
   static let help = """
-    QuickMP4 \(QuickMP4.version) turns videos into MP4 files that QuickTime Player can play.
+    QuickMP4 \(QuickMP4.version) turns videos into MP4 files for QuickTime Player and Apple TV.
 
     Usage: quickmp4 <files or folders>… [options]
 

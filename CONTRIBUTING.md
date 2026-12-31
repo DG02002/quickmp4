@@ -1,6 +1,6 @@
 # Contributing
 
-QuickMP4 has a narrow job: make a video play in QuickTime Player without re-encoding it.
+QuickMP4 has a narrow job: make a video play in QuickTime Player and the Apple TV app without re-encoding it.
 
 | Fits | Doesn't fit |
 | --- | --- |

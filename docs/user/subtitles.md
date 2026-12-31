@@ -1,6 +1,6 @@
 # Subtitles
 
-QuickTime Player shows only text subtitles. QuickMP4 turns every kind it can into MP4 text, on your Mac. Nothing is sent anywhere.
+QuickTime Player and the Apple TV app show only text subtitles. QuickMP4 turns every kind it can into MP4 text, on your Mac. Nothing is sent anywhere.
 
 ## Formats
 

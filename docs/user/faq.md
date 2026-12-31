@@ -2,11 +2,11 @@
 
 ## Why was my file refused?
 
-macOS can't play its video in an MP4, and QuickMP4 never re-encodes. The usual reasons are VP9, VC-1, most Xvid and DivX files, some interlaced H.264 TV recordings, and AV1 on a Mac older than M3. See [every codec](./quicktime-player.md#video-codecs).
+macOS can't play its video in an MP4, and QuickMP4 never re-encodes. The usual reasons are VP9, VC-1, most Xvid and DivX files, some interlaced H.264 TV recordings, and AV1 on a Mac older than M3. See [every codec](./playback.md#video-codecs).
 
 ## How does QuickMP4 know that the file plays?
 
-Before it saves, it decodes parts of the new file with AVFoundation, the Apple framework that QuickTime Player is built on. It [checks samples](../internals/01_architecture.md#the-check), not every frame. If most of them don't play, nothing is saved. If only a few don't, the summary says so.
+Before it saves, it decodes parts of the new file with AVFoundation, the Apple framework that QuickTime Player and the Apple TV app are built on. It [checks samples](../internals/01_architecture.md#the-check), not every frame. If most of them don't play, nothing is saved. If only a few don't, the summary says so.
 
 ## What happens to Dolby Vision?
 

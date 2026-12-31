@@ -1,6 +1,6 @@
 # QuickMP4
 
-QuickMP4 is a command-line and menu bar tool that makes MP4 files QuickTime Player can play. It never re-encodes video. It is written in Swift 6.4 for macOS 27 on Apple silicon.
+QuickMP4 is a command-line and menu bar tool that makes MP4 files that QuickTime Player and the Apple TV app can play. It never re-encodes video. It is written in Swift 6.4 for macOS 27 on Apple silicon.
 
 You can think of it as the missing step between a video you have and the player your Mac came with.
 
