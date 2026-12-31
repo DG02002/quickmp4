@@ -40,7 +40,7 @@
 ## Video codecs
 
 > [!NOTE]
-> **macOS can decode VP9, but QuickTime Player doesn't use it.** Each app must first turn the decoder on with `VTRegisterSupplementalVideoDecoderIfAvailable`. In our test, every 8-bit and 10-bit frame decoded after that call, and none without it. We found no such call in QuickTime Player or the TV app, so QuickMP4 refuses VP9.
+> **macOS can decode VP9, but QuickTime Player doesn't use it.** Each app must first turn the decoder on with `VTRegisterSupplementalVideoDecoderIfAvailable`, from Apple's Video Toolbox framework. In our test, every 8-bit and 10-bit frame decoded after that call, and none without it. We found no such call in QuickTime Player or the TV app, so QuickMP4 refuses VP9.
 
 | Codec | Compatibility |
 | :--- | :--- |

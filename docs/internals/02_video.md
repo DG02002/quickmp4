@@ -33,6 +33,10 @@ Some H.264 files store the two halves of an interlaced picture as two frames. An
 
 DVD and TV recordings leave out some frame times, and macOS then drops those frames. `-fflags +genpts` fills them in for MPEG-1, MPEG-2 and MPEG-4. It makes H.264 worse, so H.264 doesn't get it.
 
+## AV1
+
+Only some chips decode AV1. The plan asks [Video Toolbox](https://developer.apple.com/documentation/videotoolbox), Apple's framework for the video hardware, with `VTIsHardwareDecodeSupported`. If the answer is no, the file is refused before any work is done.
+
 ## 3D
 
 MVC keeps the second eye in extra H.264 units that macOS skips. `hidesSecondEye` in [`Probe`](../../Sources/QuickMP4Core/Probe.swift) finds it through the MKV stereo mode, so a file without that mark plays in 2D without a note.

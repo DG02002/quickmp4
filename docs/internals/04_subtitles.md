@@ -4,7 +4,13 @@ The [user guide](../user/subtitles.md) lists formats, languages and accuracy.
 
 ## Pictures
 
-[`PGS`](../../Sources/QuickMP4Core/PGS.swift) and [`VobSub`](../../Sources/QuickMP4Core/VobSub.swift) turn packets into the same picture type. [`TextReader`](../../Sources/QuickMP4Core/TextReader.swift) reads them with `RecognizeTextRequest` from Apple's Vision framework. The macOS spell checker finds opening quote marks that were read as a letter.
+[`PGS`](../../Sources/QuickMP4Core/PGS.swift) and [`VobSub`](../../Sources/QuickMP4Core/VobSub.swift) turn packets into the same picture type. [`TextReader`](../../Sources/QuickMP4Core/TextReader.swift) reads them with `RecognizeTextRequest` from Apple's Vision framework.
+
+Three more Apple frameworks help:
+
+- **AppKit:** its spell checker finds opening quote marks that were read as a letter.
+- **Core Text** draws `♪`, `♫` and `♬` to compare with the picture. Vision drops them or reads them as letters, such as `J`, `s` or `F`.
+- **Natural Language** finds the language of text subtitles without a tag.
 
 ```mermaid
 flowchart LR

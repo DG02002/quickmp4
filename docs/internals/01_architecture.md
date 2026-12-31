@@ -3,10 +3,10 @@
 1. Read the tracks and plan each one.
 2. Use the instant engine if it can do the job. Otherwise use FFmpeg.
 3. [Repair](#order-of-the-repairs) the new file.
-4. Decode up to five parts of it. If an instant file doesn't play, start again with FFmpeg. If an FFmpeg file doesn't play, say why and save nothing.
+4. [Check](#the-check) that it plays. If an instant file doesn't play, start again with FFmpeg. If an FFmpeg file doesn't play, say why and save nothing.
 5. Give it the final name.
 
-[`Remux`](../../Sources/QuickMP4Core/Remux.swift) holds the plan and this flow. [`Probe`](../../Sources/QuickMP4Core/Probe.swift) reads the tracks, and [`Validator`](../../Sources/QuickMP4Core/Validator.swift) does the check.
+[`Remux`](../../Sources/QuickMP4Core/Remux.swift) holds the plan and this flow, and [`Probe`](../../Sources/QuickMP4Core/Probe.swift) reads the tracks.
 
 ## Two engines
 
@@ -42,6 +42,16 @@ Both engines repair the new file in this order. Each step relies on the one befo
 5. [Track length](02_video.md#track-length)
 6. [Sound](03_sound.md)
 7. Names, languages and track flags, in [`MP4Finalizer`](../../Sources/QuickMP4Core/MP4Finalizer.swift)
+
+## The check
+
+[`Validator`](../../Sources/QuickMP4Core/Validator.swift) decodes the new file with [AVFoundation](https://developer.apple.com/documentation/avfoundation/avassetreader), Apple's media framework. QuickTime Player and the TV app are built on it too, so it is the closest test to a real player.
+
+It decodes up to 12 frames at each of up to five places, and the start of every audio track. Decoding everything would take away the speed, so damage between those places isn't found. The file is refused when fewer than half of the places play.
+
+## Menu bar
+
+[`MenuBar`](../../Sources/QuickMP4Core/MenuBar.swift) uses AppKit, Apple's framework for Mac apps. Only one copy runs. Later ones send it their files through [`QueueSocket`](../../Sources/QuickMP4Core/QueueSocket.swift) and quit.
 
 ## Traps
 
