@@ -5,7 +5,7 @@ QuickMP4 turns MKV, MP4 and other videos into MP4 files that QuickTime Player, t
 - **Video** is copied.
 - **Audio** is copied when macOS can play it. DTS, TrueHD and other formats it can't play are converted to FLAC.
 - **Text subtitles** such as SRT and ASS become MP4 text.
-- **Picture subtitles** from Blu-rays (PGS) are read as text, on your Mac.
+- **Picture subtitles** from Blu-rays (PGS) and DVDs (VobSub) are read as text, on your Mac.
 - **Chapters, languages and track names** are kept.
 
 Most MKVs convert instantly: QuickMP4 clones the file and adds an MP4 index that points at the video already in it. When that isn't possible, FFmpeg does the work.
@@ -95,7 +95,7 @@ brew uninstall quickmp4
 - **Damaged AC-3 sound in recordings is patched.** The last good piece, about 0.03 seconds, is played again, because macOS can stop at a damaged one.
 - **Subtitle colors, fonts and positions are lost.** Italics are kept.
 - **Picture subtitles can contain small mistakes.** A lone `I` can be missed, and `I` and `l` look the same in some fonts. Languages the Mac can't read are left out, and QuickMP4 says so.
-- **DVD picture subtitles (VobSub) and cover art** are left out.
+- **Cover art** is left out.
 - **An instant MP4 keeps every byte of the source**, including the fonts and tracks that were left out. The two files share disk space while both exist. If you delete the source, the MP4 takes about as much space as the source did.
 - **Files are made for playing on a Mac**, not for streaming.
 - Logs are in `~/Library/Logs/QuickMP4`.

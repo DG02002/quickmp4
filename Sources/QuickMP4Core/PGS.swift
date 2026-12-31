@@ -23,8 +23,15 @@ struct PGSObject: Equatable, Sendable {
   var height: Int
   var data: [UInt8]
   var isComplete: Bool
+  var coding = Coding.disc
+
+  enum Coding: Equatable, Sendable {
+    case disc
+    case dvd(top: Int, bottom: Int)
+  }
 
   func pixels() -> [UInt8] {
+    if case .dvd(let top, let bottom) = coding { return dvdPixels([top, bottom]) }
     var pixels = [UInt8](repeating: 0, count: width * height)
     var x = 0
     var y = 0
@@ -61,6 +68,36 @@ struct PGSObject: Equatable, Sendable {
     }
     return pixels
   }
+
+  private func dvdPixels(_ starts: [Int]) -> [UInt8] {
+    var pixels = [UInt8](repeating: 0, count: width * height)
+    for (field, start) in starts.enumerated() {
+      var position = start * 2
+      func next() -> Int? {
+        guard position >> 1 < data.count else { return nil }
+        defer { position += 1 }
+        return Int(position & 1 == 0 ? data[position >> 1] >> 4 : data[position >> 1] & 15)
+      }
+      for row in stride(from: field, to: height, by: 2) {
+        var x = 0
+        while x < width {
+          guard var code = next() else { return pixels }
+          var limit = 4
+          while code < limit, limit <= 64 {
+            guard let low = next() else { return pixels }
+            code = code << 4 | low
+            limit *= 4
+          }
+          let count = code < 4 ? width - x : code >> 2
+          let end = min(width, x + count)
+          for column in x..<end { pixels[row * width + column] = UInt8(code & 3) }
+          x = end
+        }
+        position += position & 1
+      }
+    }
+    return pixels
+  }
 }
 
 struct PGSColor: Equatable, Sendable {
@@ -79,6 +116,19 @@ struct PGSColor: Equatable, Sendable {
       light + 1.793 * red, light - 0.213 * blue - 0.533 * red, light + 2.112 * blue,
     ]
     return min(255, max(0, channels.max() ?? 0))
+  }
+}
+
+extension PGSColor {
+  init(rgb: Int) {
+    let red = Double(rgb >> 16 & 255)
+    let green = Double(rgb >> 8 & 255)
+    let blue = Double(rgb & 255)
+    let light = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+    self.init(
+      luma: UInt8((16 + light * 219 / 255).rounded()),
+      blue: UInt8((128 + (blue - light) / 1.8556 * 224 / 255).rounded()),
+      red: UInt8((128 + (red - light) / 1.5748 * 224 / 255).rounded()), alpha: 255)
   }
 }
 

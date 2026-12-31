@@ -380,6 +380,11 @@ enum SubtitleReader {
     return bytes
   }
 
+  static func settings(_ track: MatroskaTrack) throws -> [UInt8] {
+    let isPacked = track.privateData.first == 0x78 && track.encodings.contains(.zlib)
+    return isPacked ? try inflate(track.privateData) : track.privateData
+  }
+
   private static func inflate(_ bytes: [UInt8]) throws -> [UInt8] {
     guard bytes.count > 2 else { return [] }
     var output: [UInt8] = []

@@ -98,6 +98,10 @@ enum CodecRules {
     ["subrip", "srt", "ass", "ssa", "webvtt", "text"].contains(codec)
   }
 
+  static func isPicture(_ codec: String) -> Bool {
+    ["hdmv_pgs_subtitle", "dvd_subtitle"].contains(codec)
+  }
+
   static func videoName(_ codec: String) -> String {
     let names = [
       "hevc": "HEVC", "h264": "H.264", "av1": "AV1", "vp9": "VP9", "vp8": "VP8", "vc1": "VC-1",

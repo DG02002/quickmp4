@@ -85,7 +85,8 @@ struct ConversionPlan: Sendable {
     subtitles.reduce(0) { total, subtitle in
       guard case .pictures = subtitle.method, let track = matroskaTracks[subtitle.stream.index]
       else { return total }
-      return total + (matroska?.frames[track.number]?.count ?? 0) / 2
+      let packets = matroska?.frames[track.number]?.count ?? 0
+      return total + (subtitle.stream.codec == "dvd_subtitle" ? packets : packets / 2)
     }
   }
 }
@@ -268,8 +269,10 @@ enum ConversionPlanner {
       let track = plan.matroskaTracks[stream.index]
       let language = LanguageTag(track?.language ?? stream.tags.language)
       let name = Describe.subtitle(stream, language: language)
-      let isPicture = stream.codec == "hdmv_pgs_subtitle"
-      var role = SubtitleRole(stream, language: language, isPicture: isPicture)
+      let isPicture = CodecRules.isPicture(stream.codec)
+      var role = SubtitleRole(
+        stream, language: language,
+        pictureFormat: isPicture ? CodecRules.subtitleName(stream.codec) : nil)
       func omit(_ reason: String) { plan.omitted.append(OmittedTrack(name: name, reason: reason)) }
       if let track, let matroska = plan.matroska, matroska.isIntact,
         matroska.frames[track.number]?.isEmpty ?? true
@@ -579,7 +582,14 @@ enum Converter {
         bytes: try SubtitleReader.payload(frame, track, file)
       )
     }
-    let pictures = PGSDecoder.pictures(packets)
+    let pictures =
+      subtitle.stream.codec == "dvd_subtitle"
+      ? VobSubDecoder.pictures(
+        packets,
+        durations: (matroska.frames[track.number] ?? []).map {
+          matroska.milliseconds($0.duration)
+        }, settings: try SubtitleReader.settings(track), videoHeight: plan.video.height)
+      : PGSDecoder.pictures(packets)
     let result = try await PictureReader.read(
       pictures, language: language, onProgress: onProgress)
     let name = Describe.subtitle(subtitle.stream, language: subtitle.role.language)

@@ -67,8 +67,8 @@ struct LabelTests {
     var roles = [SubtitleRole](repeating: SubtitleRole(), count: 5)
     for index in roles.indices { roles[index].language = english }
     roles[1].isHearingImpaired = true
-    roles[2].isPicture = true
-    roles[3].isPicture = true
+    roles[2].pictureFormat = "PGS"
+    roles[3].pictureFormat = "PGS"
     roles[3].isHearingImpaired = true
     roles[4].isForced = true
     let labels = Labeler.subtitles(roles)
@@ -90,7 +90,7 @@ struct LabelTests {
   @Test func enablesTextBeforePictures() {
     var picture = SubtitleRole()
     picture.isDefault = true
-    picture.isPicture = true
+    picture.pictureFormat = "PGS"
     var text = SubtitleRole()
     text.isDefault = true
     #expect(Labeler.subtitles([picture, text]).map(\.isEnabled) == [false, true])

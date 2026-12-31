@@ -193,14 +193,14 @@ struct SubtitleRole: Equatable, Sendable {
   var isHearingImpaired = false
   var isCommentary = false
   var isSigns = false
-  var isPicture = false
+  var pictureFormat: String?
 
   init() {}
 
-  init(_ stream: SubtitleStream, language: LanguageTag?, isPicture: Bool) {
+  init(_ stream: SubtitleStream, language: LanguageTag?, pictureFormat: String?) {
     let title = stream.tags.title
     self.language = language?.refined(by: title)
-    self.isPicture = isPicture
+    self.pictureFormat = pictureFormat
     isDefault = stream.disposition.isDefault
     isForced = stream.disposition.isForced || TitleReader.isForced(title)
     isHearingImpaired =
@@ -262,14 +262,14 @@ enum Labeler {
   static func subtitles(_ roles: [SubtitleRole]) -> [TrackLabel] {
     let ordered = roles.indices.filter { roles[$0].isDefault && !roles[$0].isForced }
     let enabled =
-      ordered.first { !roles[$0].isPicture } ?? ordered.first
+      ordered.first { roles[$0].pictureFormat == nil } ?? ordered.first
       ?? roles.indices.first { roles[$0].isDefault }
     let names = numbered(
       roles.map { role in
         var parts: [String] = []
         if role.isSigns { parts.append("Signs & Songs") }
         if role.isCommentary { parts.append("Commentary") }
-        if role.isPicture { parts.append("PGS") }
+        if let format = role.pictureFormat { parts.append(format) }
         return Entry(
           language: role.language, detail: parts.isEmpty ? nil : parts.joined(separator: " "),
           key: role.isHearingImpaired ? "SDH" : "", isMenuItem: !role.isForced)
