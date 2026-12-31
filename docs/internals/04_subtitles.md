@@ -59,4 +59,5 @@ Don't add a language without running the [accuracy test](05_testing.md#subtitle-
 
 - Titles and flags always win. A track that isn't clear stays unnamed.
 - A track recognised as forced-only gets the name but not the forced flag, so it stays in the menu.
+- macOS ignores a forced track in another language than the sound, whatever the system language is. `Labeler` drops the forced flag when that would leave no way to see the text.
 - Translator credits look like speaker names. A speaker must be named twice, or named by another language at the same moment.

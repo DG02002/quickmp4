@@ -49,6 +49,7 @@ enum CodecRules {
     case "hevc":
       switch stream.dolbyVisionProfile {
       case 5: .copy(tag: "dvh1", bitstreamFilter: nil)
+      case 20 where stream.hasOnlyDolbyColors: .copy(tag: "dvh1", bitstreamFilter: nil)
       case 7: .copy(tag: "hvc1", bitstreamFilter: profile7Filter)
       default: .copy(tag: "hvc1", bitstreamFilter: nil)
       }

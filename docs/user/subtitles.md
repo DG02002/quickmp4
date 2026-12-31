@@ -111,7 +111,9 @@ QuickMP4 uses the title and flags in the source first. When they say nothing, it
 
 ## Forced subtitles
 
-If the source marks a track as forced, it shows even when subtitles are off. Some files mark their full subtitles this way. If QuickMP4 only recognised it from its text, it gets the name **Forced**, and you choose it in the menu.
+macOS shows a forced track by itself, but only when it's in the same language as the sound. Otherwise you would never see it, because forced tracks aren't in the menu either.
+
+So QuickMP4 keeps the forced mark only when macOS will show the track, or when there is a normal track in the same language. In every other case you can choose it in the menu.
 
 ## Why is a DVD subtitle there twice?
 

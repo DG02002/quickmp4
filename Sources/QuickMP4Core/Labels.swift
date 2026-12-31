@@ -190,6 +190,7 @@ struct SubtitleRole: Equatable, Sendable {
   var language: LanguageTag?
   var isDefault = false
   var isForced = false
+  var isNamedForced = false
   var isHearingImpaired = false
   var isCommentary = false
   var isSigns = false
@@ -203,7 +204,8 @@ struct SubtitleRole: Equatable, Sendable {
     self.language = language?.refined(by: title)
     self.pictureFormat = pictureFormat
     isDefault = stream.disposition.isDefault
-    isForced = stream.disposition.isForced || TitleReader.isForced(title)
+    isNamedForced = TitleReader.isForced(title)
+    isForced = stream.disposition.isForced || isNamedForced
     isHearingImpaired =
       stream.disposition.isHearingImpaired || TitleReader.isHearingImpaired(title)
     isCommentary = stream.disposition.isCommentary || TitleReader.isCommentary(title)
@@ -260,7 +262,8 @@ enum Labeler {
     }
   }
 
-  static func subtitles(_ roles: [SubtitleRole]) -> [TrackLabel] {
+  static func subtitles(_ planned: [SubtitleRole], audio: [AudioRole]) -> [TrackLabel] {
+    let roles = planned.map { reachable($0, planned, audio) }
     let ordered = roles.indices.filter { roles[$0].isDefault && !roles[$0].isForced }
     let enabled =
       ordered.first { roles[$0].pictureFormat == nil } ?? ordered.first
@@ -290,6 +293,23 @@ enum Labeler {
         isHearingImpaired: role.isHearingImpaired,
         forcedPartner: role.isForced ? nil : partner(of: role, in: roles))
     }
+  }
+
+  private static func reachable(
+    _ role: SubtitleRole, _ roles: [SubtitleRole], _ audio: [AudioRole]
+  ) -> SubtitleRole {
+    let language = role.language?.base
+    let isShownByMacOS =
+      language != nil && !audio.isEmpty
+      && audio.allSatisfy { $0.isCommentary || $0.language?.base == language }
+    let hasMenuItem = roles.contains {
+      !$0.isForced && !$0.isCommentary && !$0.isSigns && $0.language?.base == language
+    }
+    guard role.isForced, !isShownByMacOS, !hasMenuItem else { return role }
+    var role = role
+    role.isForced = false
+    role.isForeignOnly = role.isNamedForced
+    return role
   }
 
   private static func partner(of role: SubtitleRole, in roles: [SubtitleRole]) -> Int? {

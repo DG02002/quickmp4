@@ -62,6 +62,56 @@ struct LabelTests {
     #expect(!TitleReader.isAudioDescription("Adventure"))
   }
 
+  private func sound(_ languages: String?...) -> [AudioRole] {
+    languages.map { language in
+      var role = AudioRole()
+      role.language = LanguageTag(language)
+      return role
+    }
+  }
+
+  @Test func forcedSubtitlesCanAlwaysBeSeen() {
+    func labels(_ subtitles: [(String?, Bool)], _ audio: [AudioRole]) -> [TrackLabel] {
+      let roles = subtitles.map { language, isForced in
+        var role = SubtitleRole()
+        role.language = LanguageTag(language)
+        role.isForced = isForced
+        role.isNamedForced = isForced
+        role.isDefault = true
+        return role
+      }
+      return Labeler.subtitles(roles, audio: audio)
+    }
+    #expect(labels([("eng", true)], sound("eng")).map(\.isForced) == [true])
+    #expect(labels([("eng", true)], sound("eng", "eng")).map(\.isForced) == [true])
+    for audio in [sound("jpn"), sound(nil), sound("ine"), sound("jpn", "eng"), []] {
+      let label = labels([("eng", true)], audio)[0]
+      #expect(!label.isForced && label.isEnabled)
+      #expect(label.name == "English Forced")
+    }
+    #expect(labels([(nil, true)], sound("eng")).map(\.isForced) == [false])
+    let both = labels([("eng", true), ("eng", false)], sound("jpn"))
+    #expect(both.map(\.isForced) == [true, false])
+    let other = labels([("fre", true), ("eng", false)], sound("eng"))
+    #expect(other.map(\.isForced) == [false, false])
+  }
+
+  @Test func keepsTheDolbyTagWithoutNormalColors() async throws {
+    let folder = try TestFolder()
+    let source = folder.file("a.mkv")
+    try await Fixture.make(
+      source, Fixture.video + ["-c:v", "libx265", "-x265-params", "log-level=none"])
+    var video = try #require(try await Probe.read(source, tools: Tools.locate()).video)
+    for (profile, isDolbyOnly, tag) in [
+      (5, true, "dvh1"), (20, true, "dvh1"), (20, false, "hvc1"), (8, false, "hvc1"),
+    ] {
+      video.dolbyVisionProfile = profile
+      video.hasOnlyDolbyColors = isDolbyOnly
+      #expect(
+        CodecRules.video(video, hasAV1Decoder: true) == .copy(tag: tag, bitstreamFilter: nil))
+    }
+  }
+
   @Test func givesEverySubtitleItsOwnTag() {
     let english = LanguageTag("eng")
     var roles = [SubtitleRole](repeating: SubtitleRole(), count: 5)
@@ -71,7 +121,7 @@ struct LabelTests {
     roles[3].pictureFormat = "PGS"
     roles[3].isHearingImpaired = true
     roles[4].isForced = true
-    let labels = Labeler.subtitles(roles)
+    let labels = Labeler.subtitles(roles, audio: sound("eng"))
     #expect(labels.map(\.extendedLanguage) == ["en", "en-Latn", "en-latn", "en-LATN", "en"])
     #expect(labels.map(\.name) == [nil, nil, "English PGS", "English PGS", nil])
     #expect(labels.map(\.forcedPartner) == [4, 4, 4, 4, nil])
@@ -81,7 +131,8 @@ struct LabelTests {
   @Test func givesManyTracksDifferentTags() {
     var role = SubtitleRole()
     role.language = LanguageTag("es-419")
-    let tags = Labeler.subtitles(Array(repeating: role, count: 12)).compactMap(\.extendedLanguage)
+    let tags = Labeler.subtitles(Array(repeating: role, count: 12), audio: []).compactMap(
+      \.extendedLanguage)
     #expect(Array(tags.prefix(3)) == ["es-419", "es-Latn-419", "es-latn-419"])
     #expect(Set(tags).count == 12)
     #expect(LanguageTag("zh-Hans")?.alternatives.prefix(3) == ["zh-Hans", "zh-hans", "zh-HANS"])
@@ -93,8 +144,8 @@ struct LabelTests {
     picture.pictureFormat = "PGS"
     var text = SubtitleRole()
     text.isDefault = true
-    #expect(Labeler.subtitles([picture, text]).map(\.isEnabled) == [false, true])
-    #expect(Labeler.subtitles([picture]).map(\.isEnabled) == [true])
+    #expect(Labeler.subtitles([picture, text], audio: []).map(\.isEnabled) == [false, true])
+    #expect(Labeler.subtitles([picture], audio: []).map(\.isEnabled) == [true])
   }
 
   @Test func linksForcedTracksByRegion() {
@@ -104,11 +155,12 @@ struct LabelTests {
       role.isForced = forced
       return role
     }
-    let labels = Labeler.subtitles([
-      role("es-419", forced: true), role("es-419", forced: false), role("es-ES", forced: true),
-      role("es-ES", forced: false), role("hi", forced: false), role("hi-Latn", forced: true),
-      role("fr", forced: false),
-    ])
+    let labels = Labeler.subtitles(
+      [
+        role("es-419", forced: true), role("es-419", forced: false), role("es-ES", forced: true),
+        role("es-ES", forced: false), role("hi", forced: false), role("hi-Latn", forced: true),
+        role("fr", forced: false),
+      ], audio: [])
     #expect(labels.map(\.forcedPartner) == [nil, 0, nil, 2, 5, nil, nil])
   }
 

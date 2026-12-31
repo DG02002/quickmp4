@@ -49,7 +49,7 @@ enum Summary {
       if track.role.isAudioDescription { name += ", audio description" }
       rows.append(("Audio", name, action))
     }
-    let labels = Labeler.subtitles(plan.subtitles.map(\.role))
+    let labels = Labeler.subtitles(plan.subtitles.map(\.role), audio: plan.audio.map(\.role))
     for (track, label) in zip(plan.subtitles, labels) {
       let action =
         switch track.method {

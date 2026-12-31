@@ -33,6 +33,12 @@ Some H.264 files store the two halves of an interlaced picture as two frames. An
 
 DVD and TV recordings leave out some frame times, and macOS then drops those frames. `-fflags +genpts` fills them in for MPEG-1, MPEG-2 and MPEG-4. It makes H.264 worse, so H.264 doesn't get it.
 
+## Dolby-only colors
+
+Dolby Vision 5, and 20 with compatibility 0, have no normal HDR colors underneath. They need the `dvh1` tag, or the picture turns green and pink.
+
+AVFoundation can't check this for you. Every way of reading frames returned the raw Dolby colors, even for a good file. Watch it in QuickTime Player.
+
 ## AV1
 
 Only some chips decode AV1. The plan asks [Video Toolbox](https://developer.apple.com/documentation/videotoolbox), Apple's framework for the video hardware, with `VTIsHardwareDecodeSupported`. If the answer is no, the file is refused before any work is done.

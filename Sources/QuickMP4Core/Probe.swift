@@ -29,6 +29,7 @@ struct VideoStream: Equatable, Sendable {
   var hidesSecondEye: Bool
   var dolbyVisionProfile: Int?
   var dolbyVisionLevel: Int?
+  var hasOnlyDolbyColors = false
   var transfer: String?
   var startTime: Double?
   var tags: TrackTags
@@ -150,6 +151,8 @@ enum Probe {
         && raw.side_data_list?.contains { $0.type == "frame alternate" } == true,
       dolbyVisionProfile: raw.side_data_list?.compactMap(\.dv_profile).first,
       dolbyVisionLevel: raw.side_data_list?.compactMap(\.dv_level).first,
+      hasOnlyDolbyColors: raw.side_data_list?.contains { $0.dv_bl_signal_compatibility_id == 0 }
+        == true,
       transfer: raw.color_transfer, startTime: raw.start_time.flatMap(Double.init),
       tags: raw.trackTags)
   }
@@ -194,6 +197,7 @@ private struct RawSideData: Decodable {
   var type: String?
   var dv_profile: Int?
   var dv_level: Int?
+  var dv_bl_signal_compatibility_id: Int?
 }
 
 private struct RawStream: Decodable {

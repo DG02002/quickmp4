@@ -618,7 +618,10 @@ enum Converter {
       result.cues.isEmpty
         || language.canTrust(result, detected: LanguageDetector.language(of: result.cues))
     else { return nil }
-    if !result.cues.isEmpty, result.isForced { subtitle.role.isForced = true }
+    if !result.cues.isEmpty, result.isForced {
+      subtitle.role.isForced = true
+      subtitle.role.isNamedForced = true
+    }
     subtitle.role.detectLanguage(from: result.cues)
     return SubtitleTimeline.flatten(result.cues)
   }
@@ -767,7 +770,7 @@ enum Converter {
     try repairSound(plan, &moov, output, trackIDs: trackIDs, context.log)
     let labels =
       [TrackLabel(kind: .video)] + Labeler.audio(plan.audio.map(\.role))
-      + Labeler.subtitles(plan.subtitles.map(\.role))
+      + Labeler.subtitles(plan.subtitles.map(\.role), audio: plan.audio.map(\.role))
     let labeling = IndexPlan(
       labels: labels, trackIDs: trackIDs, audioCodecs: plan.audio.map { copiedCodec($0) },
       chapterLanguage: plan.chapters.language, locationMetadata: try locationMetadata(plan))
