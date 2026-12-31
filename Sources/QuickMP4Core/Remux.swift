@@ -49,7 +49,7 @@ struct PlannedSubtitle: Sendable {
   enum Method: Sendable {
     case copy
     case text([Cue]?)
-    case pictures
+    case pictures(PictureLanguage)
   }
 
   var stream: SubtitleStream
@@ -264,8 +264,12 @@ enum ConversionPlanner {
       } else if isPicture {
         if options.skipPictureSubtitles {
           omit("picture subtitles are turned off")
+        } else if let reader = PictureLanguage.find(role.language) {
+          plan.subtitles.append(
+            PlannedSubtitle(stream: stream, method: .pictures(reader), role: role))
         } else {
-          omit("picture subtitles aren't supported yet")
+          let language = role.language?.displayName ?? "this language"
+          omit("macOS can't read \(language) text in pictures")
         }
       } else if CodecRules.isText(stream.codec) {
         var cues: [Cue]?
@@ -433,6 +437,11 @@ enum Converter {
     _ onProgress: @escaping ProgressHandler
   ) async throws -> [FFmpegJob.Subtitle] {
     let extracted = try await extractSubtitles(plan, workspace, context)
+    let pictureCount = plan.subtitles.count {
+      if case .pictures = $0.method { return true }
+      return false
+    }
+    var pictureTrack = 0
     var files: [FFmpegJob.Subtitle] = []
     var kept: [PlannedSubtitle] = []
     for (index, planned) in plan.subtitles.enumerated() {
@@ -452,8 +461,21 @@ enum Converter {
             try SubtitleReader.cues(track, matroska, file, start: plan.start))
           subtitle.role.detectLanguage(from: cues)
         }
-      case .pictures:
-        break
+      case .pictures(let language):
+        pictureTrack += 1
+        let stage = ConversionStage.readingSubtitles(track: pictureTrack, count: pictureCount)
+        onProgress(ConversionProgress(stage: stage, fraction: 0))
+        let read = try await readPictures(
+          &subtitle, language, plan, extracted, context.log
+        ) { onProgress(ConversionProgress(stage: stage, fraction: $0)) }
+        guard let read else {
+          plan.omitted.append(
+            OmittedTrack(
+              name: Describe.subtitle(subtitle.stream, language: subtitle.role.language),
+              reason: "macOS can't read its language in pictures"))
+          continue
+        }
+        cues = read
       }
       guard !cues.isEmpty else {
         plan.omitted.append(
@@ -469,6 +491,45 @@ enum Converter {
     }
     plan.subtitles = kept
     return files
+  }
+
+  private static func readPictures(
+    _ subtitle: inout PlannedSubtitle, _ language: PictureLanguage, _ plan: ConversionPlan,
+    _ extracted: ExtractedSubtitles?, _ log: RunLog,
+    onProgress: @escaping @Sendable (Double) -> Void
+  ) async throws -> [Cue]? {
+    let known: (MatroskaTrack, MatroskaFile, ReadableFile)?
+    if let extracted {
+      known = extracted.track(subtitle.stream.index)
+    } else if let matroska = plan.matroska, let track = plan.matroskaTracks[subtitle.stream.index] {
+      known = (track, matroska, try ReadableFile(plan.source))
+    } else {
+      known = nil
+    }
+    guard let (track, matroska, file) = known else { return [] }
+    let packets = try (matroska.frames[track.number] ?? []).map { frame in
+      (
+        time: matroska.milliseconds(frame.time) - plan.start,
+        bytes: try SubtitleReader.payload(frame, track, file)
+      )
+    }
+    let pictures = PGSDecoder.pictures(packets)
+    let result = try await PictureReader.read(
+      pictures, language: language, onProgress: onProgress)
+    let name = Describe.subtitle(subtitle.stream, language: subtitle.role.language)
+    log.write(
+      "\(name): read \(pictures.count) pictures, \(result.unsureCount) with low confidence")
+    if !result.unreadable.isEmpty {
+      let times = result.unreadable.map(SubtitleTimeline.timestamp).joined(separator: ", ")
+      log.write("\(name): no text found in the pictures at \(times)")
+    }
+    guard
+      result.cues.isEmpty
+        || language.canTrust(result, detected: LanguageDetector.language(of: result.cues))
+    else { return nil }
+    if !result.cues.isEmpty, result.isForced { subtitle.role.isForced = true }
+    subtitle.role.detectLanguage(from: result.cues)
+    return SubtitleTimeline.flatten(result.cues)
   }
 
   private struct ExtractedSubtitles {

@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:quickmp4}",
+            "name": "Debug quickmp4",
+            "target": "quickmp4",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug quickmp4"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:quickmp4}",
+            "name": "Release quickmp4",
+            "target": "quickmp4",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release quickmp4"
+        }
+    ]
+}
