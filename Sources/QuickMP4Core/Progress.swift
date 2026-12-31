@@ -3,6 +3,8 @@ import Synchronization
 
 struct BatchProgress: Sendable {
   private struct Item {
+    var size: Int
+    var isPlanned = false
     var pictureWork = 0.0
     var conversionWork: Double
     var fraction = 0.0
@@ -20,13 +22,19 @@ struct BatchProgress: Sendable {
   var count: Int { items.count }
 
   mutating func add(size: Int) {
-    items.append(Item(conversionWork: 0.1 + Double(size) / BatchProgress.bytesPerSecond))
+    items.append(
+      Item(size: size, conversionWork: 0.1 + Double(size) / BatchProgress.bytesPerSecond))
   }
 
   mutating func plan(_ index: Int, _ plan: ConversionPlan) {
+    self.plan(index, pictures: plan.pictureCount, isInstant: plan.engine == .instant)
+  }
+
+  mutating func plan(_ index: Int, pictures: Int, isInstant: Bool) {
     guard items.indices.contains(index) else { return }
-    items[index].pictureWork = Double(plan.pictureCount) * BatchProgress.secondsPerPicture
-    if plan.engine == .instant { items[index].conversionWork = BatchProgress.instantSeconds }
+    items[index].isPlanned = true
+    items[index].pictureWork = Double(pictures) * BatchProgress.secondsPerPicture
+    if isInstant { items[index].conversionWork = BatchProgress.instantSeconds }
   }
 
   mutating func update(_ index: Int, _ progress: ConversionProgress) {
@@ -54,8 +62,17 @@ struct BatchProgress: Sendable {
   }
 
   mutating func overall() -> Double {
-    let total = items.reduce(0) { $0 + $1.total }
-    let done = items.reduce(0) { $0 + $1.total * $1.fraction }
+    let planned = items.filter(\.isPlanned)
+    let plannedSize = planned.reduce(0) { $0 + $1.size }
+    let workPerByte = planned.reduce(0) { $0 + $1.total } / Double(max(1, plannedSize))
+    var total = 0.0
+    var done = 0.0
+    for item in items {
+      let isGuessed = !item.isPlanned && plannedSize > 0
+      let work = isGuessed ? Double(item.size) * workPerByte : item.total
+      total += work
+      done += work * item.fraction
+    }
     highest = max(highest, total > 0 ? done / total : 0)
     return highest
   }

@@ -141,6 +141,19 @@ struct PlannerTests {
     #expect(progress.overall() == 1)
   }
 
+  @Test(arguments: [(1000, true), (0, true), (0, false)])
+  func waitingFilesCountLikeOpenedOnes(_ pictures: Int, _ isInstant: Bool) {
+    var progress = BatchProgress()
+    for _ in 0..<24 { progress.add(size: 1_000_000_000) }
+    for index in 0..<3 {
+      progress.plan(index, pictures: pictures, isInstant: isInstant)
+      progress.finish(index)
+    }
+    #expect(abs(progress.overall() - 3.0 / 24) < 0.001)
+    for index in 3..<24 { progress.finish(index) }
+    #expect(progress.overall() == 1)
+  }
+
   @Test func detectsTabProgress() {
     #expect(TerminalFeatures.supportsProgress(["TERM_PROGRAM": "Apple_Terminal"]))
     #expect(TerminalFeatures.supportsProgress(["TERM_PROGRAM": "ghostty"]))
