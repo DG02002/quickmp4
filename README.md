@@ -54,7 +54,13 @@ quickmp4 Movie.mkv        # saves Movie.mp4
 quickmp4 "Season 1"       # saves a new folder, Season 1.quickmp4
 ```
 
-You can also convert from [Finder's right-click menu](./docs/user/finder.md). For every option, run `quickmp4 --help`.
+For every option, run `quickmp4 --help`.
+
+You can also convert from [Finder's right-click menu](./docs/user/finder.md), and follow the progress in the menu bar:
+
+<p align="center">
+  <img src="./docs/images/menu-bar.webp" width="357" alt="The QuickMP4 menu, showing the current file, the time left and the queue">
+</p>
 
 ## What happens to each part
 
