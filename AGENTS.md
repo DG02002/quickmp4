@@ -75,9 +75,6 @@ Run [`scripts/check.sh`](scripts/check.sh) before each commit. A release runs th
 
 Correct outdated guidance in place. Most changes need no new docs.
 
-- **One fact, one place.** Link to it from everywhere else. Don't write down what `--help` says or what a check already enforces.
-- Use a Mermaid diagram only when it is clearly easier to follow than a few plain words.
-- `docs/user/` helps people use QuickMP4. `docs/internals/` holds decisions, constraints and traps the code can't explain. `docs/operations/` holds runbooks.
 - Link to source. Skip field lists and change summaries.
 - Write short sentences in plain words. Say what doesn't work as clearly as what does.
 - Keep plans, research and cloned repositories in `.temps/`, which Git ignores.
