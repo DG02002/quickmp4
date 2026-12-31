@@ -58,9 +58,7 @@ final class MenuContent: NSObject {
       add("Cancel All Conversions", #selector(cancelAll))
       menu.addItem(.separator())
     }
-    let hasFiles = !queue.savedFiles.isEmpty
-    add("Show in Finder", #selector(showInFinder), isEnabled: hasFiles)
-    add("Open in Apple TV", #selector(openInTV), isEnabled: hasFiles)
+    add("Show in Finder", #selector(showInFinder), isEnabled: !queue.savedFiles.isEmpty)
     add("Open Log", #selector(openLog), isEnabled: logFile() != nil)
     if !queue.isBusy {
       if queue.canRetry { add("Retry", #selector(retry)) }
@@ -188,12 +186,6 @@ final class MenuContent: NSObject {
 
   @objc private func showInFinder() {
     NSWorkspace.shared.activateFileViewerSelecting(queue.savedFiles)
-  }
-
-  @objc private func openInTV() {
-    let app = URL(filePath: "/System/Applications/TV.app")
-    NSWorkspace.shared.open(
-      queue.savedFiles, withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
   }
 
   @objc private func openLog() {
