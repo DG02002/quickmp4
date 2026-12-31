@@ -1,30 +1,90 @@
 name: A video goes wrong
-description: It fails, plays wrong, or loses something without saying so.
+description: It is refused, plays wrong, or loses something without saying so.
 type: Bug
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Some files are refused on purpose. Check the [known limits](https://github.com/DG02002/quickmp4/blob/main/docs/user/faq.md) first.
+
+        Run these in Terminal, with your file in place of `Movie.mkv`.
+
+        **1. Convert it again and keep the log**
+        ```sh
+        quickmp4 -v Movie.mkv -o Test.mp4
+        ```
+        **2. Copy the details of your Mac and the file**
+        ```sh
+        (quickmp4 --version; quickmp4 --doctor; sysctl -n machdep.cpu.brand_string; ffprobe -hide_banner Movie.mkv) 2>&1 | pbcopy
+        ```
+        Both contain file names and your Mac's user name. Everything here is public, so change what you don't want to share.
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What goes wrong?
+      options:
+        - It is refused, or the conversion fails
+        - No picture, or a broken picture
+        - Wrong colors or brightness (HDR, Dolby Vision)
+        - It stops, freezes or jumps
+        - No sound, wrong sound, or out of sync
+        - Subtitles are missing, or at the wrong time
+        - Subtitles read from pictures have wrong words
+        - Something was left out without a message
+        - Finder action or menu bar
+        - Something else
+    validations:
+      required: true
+
   - type: textarea
     id: problem
     attributes:
-      label: What goes wrong?
-      description: Say what you expected, what you got, and when in the video it happens.
-      placeholder: The sound stops at 4:10. The picture keeps playing. The MKV is fine in other players.
+      label: What do you see?
+      description: Say what you expected, and the time in the video. For wrong subtitle words, give the language, the line you got and the right line.
+      placeholder: The sound stops at 4:10 and never comes back. The picture keeps playing.
     validations:
       required: true
 
-  - type: textarea
-    id: output
+  - type: dropdown
+    id: original
     attributes:
-      label: Output
-      description: "Run `quickmp4 -v` on the file again and paste everything it prints. Remove private file names."
-      render: text
+      label: Is the original fine in another player, such as IINA or VLC?
+      description: This tells us if the source is damaged.
+      options:
+        - "Yes"
+        - "No, it has the same problem"
+        - I haven't tried
     validations:
       required: true
 
-  - type: textarea
-    id: doctor
+  - type: dropdown
+    id: player
     attributes:
-      label: Your Mac
-      description: Paste what `quickmp4 --doctor` prints, and your Mac's chip.
+      label: Where did you play the MP4?
+      multiple: true
+      options:
+        - QuickTime Player
+        - Apple TV app
+        - Finder preview
+        - Another app
+        - There is no MP4
+
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Does the slower engine have the same problem?
+      description: "Run `QUICKMP4_ENGINE=ffmpeg quickmp4 Movie.mkv -o Slow.mp4` and play `Slow.mp4`. This tells us which half of QuickMP4 to look at."
+      options:
+        - Same problem
+        - No, that one is fine
+        - I haven't tried
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Details of your Mac and the file
+      description: Paste what step 2 copied.
       render: text
     validations:
       required: true
@@ -32,13 +92,18 @@ body:
   - type: upload
     id: files
     attributes:
-      label: Log, screenshot or short clip
-      description: "The log's path is at the end of the output. Put an MKV in a zip, 25 MB at most. Only share a clip you are allowed to share."
+      label: Log and screenshot
+      description: "Step 1 prints the path of the log. In Finder, choose Go › Go to Folder and paste it."
     validations:
-      accept: ".log,.txt,.png,.jpg,.mp4,.mov,.zip"
+      accept: ".log,.txt,.png,.jpg,.zip"
 
-  - type: input
+  - type: textarea
     id: sample
     attributes:
-      label: Link to a sample
-      description: For a clip that is too large to upload. A file we can test is the fastest way to a fix.
+      label: Short sample
+      description: |
+        A file we can test is the fastest way to a fix. This cuts 20 seconds, starting at 4:00, without re-encoding:
+
+        `ffmpeg -ss 4:00 -i Movie.mkv -t 20 -map 0:v:0 -map '0:a?' -map '0:s?' -c copy Clip.mkv`
+
+        Check that `Clip.mkv` still goes wrong. Then link it, or drop it here as a zip of up to 25 MB. Only share what you are allowed to share.

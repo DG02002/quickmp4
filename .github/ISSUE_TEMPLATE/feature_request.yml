@@ -4,7 +4,7 @@ type: Feature
 body:
   - type: markdown
     attributes:
-      value: "Check [what fits](https://github.com/DG02002/quickmp4/blob/main/CONTRIBUTING.md) first."
+      value: "Check [what fits](https://github.com/DG02002/quickmp4/blob/main/CONTRIBUTING.md) first. QuickMP4 never re-encodes video."
 
   - type: textarea
     id: problem
@@ -18,3 +18,10 @@ body:
     id: idea
     attributes:
       label: What should happen instead?
+
+  - type: textarea
+    id: tracks
+    attributes:
+      label: Tracks of the file
+      description: "Only for a new kind of source. Paste what `ffprobe -hide_banner Movie.mkv` prints, and link a short sample if you can."
+      render: text

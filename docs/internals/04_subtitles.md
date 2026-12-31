@@ -4,7 +4,7 @@ The [user guide](../user/subtitles.md) lists formats, languages and accuracy.
 
 ## Pictures
 
-[`PGS`](../../Sources/QuickMP4Core/PGS.swift) and [`VobSub`](../../Sources/QuickMP4Core/VobSub.swift) turn packets into the same picture type. [`TextReader`](../../Sources/QuickMP4Core/TextReader.swift) reads them with Vision.
+[`PGS`](../../Sources/QuickMP4Core/PGS.swift) and [`VobSub`](../../Sources/QuickMP4Core/VobSub.swift) turn packets into the same picture type. [`TextReader`](../../Sources/QuickMP4Core/TextReader.swift) reads them with `RecognizeTextRequest` from Apple's Vision framework. The macOS spell checker finds opening quote marks that were read as a letter.
 
 ```mermaid
 flowchart LR

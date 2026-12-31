@@ -15,7 +15,13 @@ Italics are kept. Colors, fonts, positions and drawings are lost. Signs in anime
 
 ## Picture subtitle languages
 
-Blu-ray and DVD subtitles are pictures of text, so your Mac has to read them. It can do that in these 35 languages, and in no others.
+Blu-ray and DVD subtitles are pictures of text. QuickMP4 reads them with [Vision](https://developer.apple.com/documentation/vision/recognizetextrequest), Apple's own text recognition framework.
+
+- **It is part of macOS.** There is nothing to download, and QuickMP4 doesn't bring a model of its own.
+- **Apple decides how well it reads.** A macOS update can change the languages and the results.
+- **QuickMP4 adds a check.** It reads each picture [at three sizes and votes on every word](../internals/04_subtitles.md#pictures). It also reads six languages that Vision doesn't know, [with the help of another one](../internals/04_subtitles.md#languages).
+
+Together that gives these 35 languages, and no others.
 
 > [!NOTE]
 > The numbers come from clean pictures that we drew. A real disc can score lower if its letters are thin, blurred, decorated or slanted. We have only checked small samples of real DVDs.
@@ -78,7 +84,7 @@ Percentages are rounded down, so 100% means no mistakes at all. "Usual mistake" 
   - 6 use menu text only: Russian, Ukrainian and Vietnamese from macOS, and Bosnian, Marathi and Nynorsk from web browsers.
 - **Pictures:** each subtitle was drawn in a plain font at Blu-ray or DVD size, stored in the real format, and read back by QuickMP4.
 - **Not counted as mistakes:** curly or straight quotes, the length of a dash between words, line breaks, and spaces in Chinese, Japanese and Thai.
-- **Mac:** M4, macOS 27.3.1, December 31, 2026. Another macOS version can read differently.
+- **Mac:** M4, macOS 27.3.1, December 31, 2026.
 
 Contributors can [run the test again](../internals/05_testing.md#subtitle-accuracy).
 
@@ -101,7 +107,7 @@ Contributors can [run the test again](../internals/05_testing.md#subtitle-accura
 | Forced | Only the lines everyone needs, such as an alien language |
 | English 2 | Another track of the same kind |
 
-QuickMP4 uses the title and flags in the source first. When they say nothing, it compares the text of the tracks, and adds a name only when it is clear.
+QuickMP4 uses the title and flags in the source first. When they say nothing, it compares the text of the tracks, and adds a name only when it is clear. Text without a language tag is recognised with Apple's [Natural Language](https://developer.apple.com/documentation/naturallanguage) framework. Bulgarian, Croatian, Czech, Finnish and Indonesian stay untagged, because it confuses them too often.
 
 ## Forced subtitles
 
