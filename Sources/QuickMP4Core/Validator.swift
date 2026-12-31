@@ -13,6 +13,40 @@ final class BlockingExecutor: TaskExecutor {
   }
 }
 
+actor DecoderLimit {
+  static let shared = DecoderLimit(6)
+  private var free: Int
+  private var waiting: [CheckedContinuation<Void, Never>] = []
+
+  init(_ count: Int) {
+    free = count
+  }
+
+  func run<Value: Sendable>(
+    _ body: @concurrent @Sendable () async throws -> Value
+  ) async throws -> Value {
+    await acquire()
+    defer { release() }
+    return try await withTaskExecutorPreference(BlockingExecutor.shared) { try await body() }
+  }
+
+  private func acquire() async {
+    if free > 0 {
+      free -= 1
+    } else {
+      await withCheckedContinuation { waiting.append($0) }
+    }
+  }
+
+  private func release() {
+    if waiting.isEmpty {
+      free += 1
+    } else {
+      waiting.removeFirst().resume()
+    }
+  }
+}
+
 enum Validator {
   private static var audioSettings: [String: Any] {
     [
@@ -28,7 +62,7 @@ enum Validator {
   }
 
   static func check(_ url: URL, audioNames: [String]) async throws {
-    try await withTaskExecutorPreference(BlockingExecutor.shared) {
+    try await DecoderLimit.shared.run {
       try await decodeSamples(url, audioNames: audioNames)
     }
   }

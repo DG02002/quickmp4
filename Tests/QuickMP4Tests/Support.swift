@@ -70,9 +70,11 @@ func convert(
 }
 
 struct Decoded {
-  var videoFrames = 0
+  var frameTimes: [Double] = []
   var channels = 0
   var samples: [Float] = []
+
+  var videoFrames: Int { frameTimes.count }
 
   func frequency(_ channel: Int) -> Int {
     var count = 0
@@ -96,7 +98,7 @@ struct Decoded {
 }
 
 func decode(_ url: URL) async throws -> Decoded {
-  try await withTaskExecutorPreference(BlockingExecutor.shared) { try await decodeAll(url) }
+  try await DecoderLimit.shared.run { try await decodeAll(url) }
 }
 
 private func decodeAll(_ url: URL) async throws -> Decoded {
@@ -113,7 +115,9 @@ private func decodeAll(_ url: URL) async throws -> Decoded {
         ]))
     try reader.start()
     while let sample = try await provider.next() {
-      if case .pixelBuffer = sample.content { result.videoFrames += 1 }
+      if case .pixelBuffer = sample.content {
+        result.frameTimes.append(sample.presentationTimeStamp.seconds)
+      }
     }
   }
   if let track = try await asset.loadTracks(withMediaType: .audio).first {

@@ -15,7 +15,8 @@ public enum QuickMP4Command {
         let planned = clock.now
         let report = try await Converter.convert(plan, context) { _ in }
         print(
-          source.lastPathComponent, "plan", planned - begin, "convert", clock.now - planned,
+          source.lastPathComponent, report.engine, report.bytesWritten, "plan", planned - begin,
+          "convert", clock.now - planned,
           report.notes, plan.omitted.map { "\($0.name): \($0.reason)" })
         exit(0)
       } catch {

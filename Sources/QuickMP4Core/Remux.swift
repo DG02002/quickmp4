@@ -80,12 +80,11 @@ struct ConversionPlan: Sendable {
   var bytesNeeded = 0
   var notes: [String] = []
 
-  var sourceSize: Int { matroska?.actualSize ?? 0 }
 }
 
 enum ConversionPlanner {
   static func plan(
-    _ source: URL, to destination: URL, _ context: ConversionContext
+    _ source: URL, to destination: URL, _ context: ConversionContext, obstacle: String? = nil
   ) async throws -> ConversionPlan {
     let isMatroska = try isMatroska(source)
     async let probed = Probe.read(source, tools: context.tools)
@@ -107,10 +106,18 @@ enum ConversionPlanner {
     if let matroska { plan.matroskaTracks = matchTracks(info, matroska) }
     try checkDamage(&plan, context.options)
     try planAudio(&plan)
-    plan.engine = .ffmpeg(reason: "")
-    plan.start = Int(
-      (info.startOfMappedTracks(plan.audio.map(\.stream)) * 1000).rounded())
+    let reason = try obstacle ?? instantObstacle(plan, context.options)
+    plan.engine = reason.map { .ffmpeg(reason: $0) } ?? .instant
+    if let matroska, plan.engine == .instant {
+      plan.start = InstantMatroska.start(plan.video, plan.audio, matroska, plan.matroskaTracks)
+    } else {
+      plan.start = Int(
+        (info.startOfMappedTracks(plan.audio.map(\.stream)) * 1000).rounded())
+    }
     try planSubtitles(&plan, context.options)
+    if matroska == nil, plan.engine == .instant, let reason = try InstantMP4.obstacle(plan) {
+      plan.engine = .ffmpeg(reason: reason)
+    }
     plan.chapters = ChapterReader.read(info, matroska, start: plan.start)
     if plan.chapters.isOrdered {
       plan.notes.append("This file asks players to jump between chapters. It will play straight.")
@@ -128,6 +135,33 @@ enum ConversionPlanner {
     return try file.read(at: 0, upTo: 4) == [0x1A, 0x45, 0xDF, 0xA3]
   }
 
+  private static func instantObstacle(
+    _ plan: ConversionPlan, _ options: ConversionOptions
+  ) throws -> String? {
+    if options.usesOnlyFFmpeg { return "it was asked for" }
+    if case .other = plan.info.container { return "only MKV and MP4 files can be instant" }
+    let converted = plan.audio.first { track in
+      if case .flac = track.action { return true }
+      return false
+    }
+    if let converted {
+      let name = CodecRules.audioName(converted.stream.codec, profile: converted.stream.profile)
+      return "the \(name) audio must be converted"
+    }
+    if plan.audio.contains(where: { CodecRules.isPCM($0.stream.codec) }) {
+      return "the PCM audio must be rewritten"
+    }
+    if plan.videoFilter != nil { return "the Dolby Vision Profile 7 layer must be removed" }
+    let folder = plan.destination.deletingLastPathComponent().path(percentEncoded: false)
+    let source = try POSIX.volume(of: plan.source.path(percentEncoded: false))
+    let target = try POSIX.volume(of: folder)
+    guard source.isAPFS, source.identifier == target.identifier else {
+      return "the file is saved to another disk, or the disk isn't APFS"
+    }
+    guard let matroska = plan.matroska else { return nil }
+    return InstantMatroska.obstacle(plan.video, plan.audio, matroska, plan.matroskaTracks)
+  }
+
   private static func matchTracks(
     _ info: MediaInfo, _ matroska: MatroskaFile
   ) -> [Int: MatroskaTrack] {
@@ -139,7 +173,16 @@ enum ConversionPlanner {
   private static func checkDamage(
     _ plan: inout ConversionPlan, _ options: ConversionOptions
   ) throws {
-    guard let matroska = plan.matroska, let message = damage(plan, matroska) else { return }
+    let message: String?
+    if let matroska = plan.matroska {
+      message = damage(plan, matroska)
+    } else if plan.info.container == .mp4 {
+      let boxes = try? TopLevelBox.list(ReadableFile(plan.source))
+      message = boxes == nil ? "This file is incomplete. Its end is missing." : nil
+    } else {
+      message = nil
+    }
+    guard let message else { return }
     guard options.allowDamaged else { throw QuickMP4Error(message) }
     plan.notes.append(message)
   }
@@ -244,6 +287,10 @@ enum ConversionPlanner {
   }
 
   private static func bytesNeeded(_ plan: ConversionPlan) throws -> Int {
+    if plan.engine == .instant {
+      let frames = plan.matroska?.frames.values.reduce(0) { $0 + $1.count } ?? 0
+      return (2 << 20) + 24 * frames
+    }
     let size = try ReadableFile(plan.source).size
     let converted = plan.audio.reduce(0.0) { total, track in
       guard case .flac = track.action else { return total }
@@ -340,20 +387,45 @@ enum Converter {
     onProgress(ConversionProgress(stage: .reading, fraction: 0))
     let subtitles = try await prepareSubtitles(&plan, workspace, context, onProgress)
     let chapters = try prepareChapters(plan, workspace)
-    try await runFFmpeg(plan, subtitles, chapters, output, context, onProgress)
+    var bytesWritten: Int
+    switch plan.engine {
+    case .instant:
+      do {
+        bytesWritten = try await runInstant(plan, subtitles, chapters, output, workspace, context)
+      } catch let failure as InstantUnavailable {
+        context.log.write("Instant method not possible: \(failure.reason)")
+        workspace.remove()
+        let slower = try await ConversionPlanner.plan(
+          plan.source, to: plan.destination, context, obstacle: failure.reason)
+        return try await convert(slower, context, onProgress: onProgress)
+      }
+    case .ffmpeg(let reason):
+      context.log.write("Using FFmpeg because \(reason)")
+      let messages = try await job(plan, subtitles, chapters, output).run(
+        context.tools, log: context.log, totalDuration: plan.info.duration
+      ) { progress in
+        onProgress(
+          ConversionProgress(
+            stage: .converting, fraction: progress.fraction, speed: progress.speed))
+      }
+      if messages.contains("File ended prematurely"), !context.options.allowDamaged {
+        throw QuickMP4Error("This file is incomplete. Its end is missing.")
+      }
+      try await finalizeFFmpeg(plan, output, workspace, context)
+      bytesWritten = try ReadableFile(output).size
+    }
     onProgress(ConversionProgress(stage: .checking, fraction: 1))
-    try await finalize(plan, output, workspace, context)
     try await Validator.check(
       output, audioNames: plan.audio.map { CodecRules.audioName($0.stream.codec) })
     try Task.checkCancellation()
-    let source = plan.source.path(percentEncoded: false)
+    let source = plan.source.resolvingSymlinksInPath().path(percentEncoded: false)
     try POSIX.resetAttributes(output.path(percentEncoded: false), quarantineFrom: source)
-    let size = try ReadableFile(output).size
     try POSIX.publish(
       output.path(percentEncoded: false), to: plan.destination.path(percentEncoded: false),
       overwrite: context.options.overwrite)
     return ConversionReport(
-      destination: plan.destination, engine: plan.engine, bytesWritten: size, notes: plan.notes)
+      destination: plan.destination, engine: plan.engine, bytesWritten: bytesWritten,
+      notes: plan.notes)
   }
 
   private static func prepareSubtitles(
@@ -448,30 +520,44 @@ enum Converter {
     return false
   }
 
-  private static func runFFmpeg(
-    _ plan: ConversionPlan, _ subtitles: [FFmpegJob.Subtitle], _ chapters: URL?, _ output: URL,
-    _ context: ConversionContext, _ onProgress: @escaping ProgressHandler
-  ) async throws {
+  private static func job(
+    _ plan: ConversionPlan, _ subtitles: [FFmpegJob.Subtitle], _ chapters: URL?, _ output: URL
+  ) -> FFmpegJob {
     let inline = ["hvc1": "hev1", "dvh1": "dvhe", "avc1": "avc3"]
     let tag = usesInlineSettings(plan) ? plan.videoTag.flatMap { inline[$0] } : plan.videoTag
-    let job = FFmpegJob(
+    return FFmpegJob(
       source: plan.source, duration: nil, videoIndex: plan.video.index, videoTag: tag,
       videoFilter: plan.videoFilter,
       audio: plan.audio.map { FFmpegJob.Audio(stream: $0.stream, action: $0.action) },
       subtitles: subtitles, chapters: chapters, output: output)
-    let messages = try await job.run(
-      context.tools, log: context.log, totalDuration: plan.info.duration
-    ) { progress in
-      onProgress(
-        ConversionProgress(
-          stage: .converting, fraction: progress.fraction, speed: progress.speed))
-    }
-    if messages.contains("File ended prematurely"), !context.options.allowDamaged {
-      throw QuickMP4Error("This file is incomplete. Its end is missing.")
-    }
   }
 
-  private static func finalize(
+  private static func runInstant(
+    _ plan: ConversionPlan, _ subtitles: [FFmpegJob.Subtitle], _ chapters: URL?, _ output: URL,
+    _ workspace: Workspace, _ context: ConversionContext
+  ) async throws -> Int {
+    var file: InstantFile
+    if plan.matroska == nil {
+      file = try InstantMP4.build(plan)
+    } else {
+      let template = workspace.file("template.mp4")
+      var job = job(plan, subtitles, chapters, template)
+      job.duration = InstantMatroska.templateDuration(plan)
+      _ = try await job.run(context.tools, log: context.log, totalDuration: 1) { _ in }
+      file = try InstantMatroska.build(plan, template: template)
+      try FileManager.default.removeItem(at: template)
+    }
+    let identifiers =
+      plan.matroska == nil
+      ? ([plan.video.trackID] + plan.audio.map(\.stream.trackID)
+        + plan.subtitles.map(\.stream.trackID)).compactMap { $0 } : nil
+    try await finalize(
+      plan, &file.moov, media: plan.source, trackIDs: identifiers, workspace, context)
+    try Task.checkCancellation()
+    return try file.write(source: plan.source, to: output)
+  }
+
+  private static func finalizeFFmpeg(
     _ plan: ConversionPlan, _ output: URL, _ workspace: Workspace, _ context: ConversionContext
   ) async throws {
     guard var moov = try MP4Finalizer.readIndex(ReadableFile(output)) else {
@@ -483,21 +569,56 @@ enum Converter {
     {
       try MP4Finalizer.updateSampleEntries(&moov.children[position]) { $0.type = FourCC(tag) }
     }
+    try await finalize(plan, &moov, media: output, trackIDs: nil, workspace, context)
+    let finished = moov
+    try MP4Finalizer.rewriteIndex(of: output) { $0 = finished }
+  }
+
+  private static func finalize(
+    _ plan: ConversionPlan, _ moov: inout MP4Box, media: URL, trackIDs: [Int]?,
+    _ workspace: Workspace, _ context: ConversionContext
+  ) async throws {
     if let codec = JoinedVideo.Codec(rawValue: plan.video.codec), let tag = plan.videoTag {
       let count = try await JoinedVideo(
         codec: codec, tag: tag, tools: context.tools, workspace: workspace.folder
-      ).repair(output, &moov)
-      if count > 1 { context.log.write("Joined video with \(count) different settings") }
+      ).repair(media, &moov)
+      if count > 1 {
+        context.log.write("Joined video with \(count) different settings")
+        if plan.engine != .instant { try restoreTimes(plan, &moov) }
+      }
     }
     let labels =
       [TrackLabel(kind: .video)] + Labeler.audio(plan.audio.map(\.role))
       + Labeler.subtitles(plan.subtitles.map(\.role))
     let index = IndexPlan(
-      labels: labels, trackIDs: nil, audioCodecs: plan.audio.map { copiedCodec($0) },
+      labels: labels, trackIDs: trackIDs, audioCodecs: plan.audio.map { copiedCodec($0) },
       chapterLanguage: plan.chapters.language, locationMetadata: try locationMetadata(plan))
     try MP4Finalizer.apply(index, to: &moov)
-    let finished = moov
-    try MP4Finalizer.rewriteIndex(of: output) { $0 = finished }
+  }
+
+  private static func separated(_ frames: [MatroskaFrame]) -> [MatroskaFrame] {
+    var frames = frames
+    var previous = Int.min
+    for index in frames.indices.sorted(by: { (frames[$0].time, $0) < (frames[$1].time, $1) }) {
+      if frames[index].time <= previous { frames[index].time = previous + 1 }
+      previous = frames[index].time
+    }
+    return frames
+  }
+
+  private static func restoreTimes(_ plan: ConversionPlan, _ moov: inout MP4Box) throws {
+    guard let matroska = plan.matroska, matroska.timestampScale == 1_000_000,
+      let source = plan.matroskaTracks[plan.video.index],
+      let frames = matroska.frames[source.number],
+      let position = moov.children.firstIndex(where: { $0.handler == "vide" }),
+      try SampleTable.count(moov.children[position]) == frames.count,
+      let tables = try? TrackTables.video(
+        separated(frames), timescale: moov.children[position].mediaTimescale(),
+        start: plan.start)
+    else { return }
+    let movieTimescale = try moov.movieTimescale()
+    _ = try tables.apply(
+      to: &moov.children[position], movieTimescale: movieTimescale, keepsLocations: true)
   }
 
   private static func copiedCodec(_ track: PlannedAudio) -> String {
@@ -505,7 +626,7 @@ enum Converter {
   }
 
   private static func locationMetadata(_ plan: ConversionPlan) throws -> MP4Box? {
-    guard plan.info.container == .mp4 else { return nil }
+    guard plan.info.container == .mp4, plan.engine != .instant else { return nil }
     return try MP4Finalizer.readIndex(ReadableFile(plan.source))?.first("meta")
   }
 

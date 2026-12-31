@@ -245,15 +245,18 @@ struct TopLevelBox: Equatable, Sendable {
   let offset: Int
   let size: Int
   let headerSize: Int
+  let isOpenEnded: Bool
 
   static func list(_ file: ReadableFile) throws -> [TopLevelBox] {
     var boxes: [TopLevelBox] = []
     var offset = 0
     while offset < file.size {
       let head = try file.read(at: offset, upTo: 16)
-      guard head.count >= 8 else { throw QuickMP4Error("The MP4 file ends too early.") }
+      guard head.count >= 8 else { break }
       var size = try head.u32(0)
       var headerSize = 8
+      let isOpenEnded = size == 0
+      if isOpenEnded, try head.fourCC(4).value == 0 { break }
       if size == 1 {
         size = try head.u64(8)
         headerSize = 16
@@ -265,7 +268,8 @@ struct TopLevelBox: Equatable, Sendable {
       }
       boxes.append(
         TopLevelBox(
-          type: try head.fourCC(4), offset: offset, size: size, headerSize: headerSize))
+          type: try head.fourCC(4), offset: offset, size: size, headerSize: headerSize,
+          isOpenEnded: isOpenEnded))
       offset += size
     }
     return boxes
