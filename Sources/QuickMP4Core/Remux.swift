@@ -141,6 +141,9 @@ enum ConversionPlanner {
     if plan.chapters.isOrdered {
       plan.notes.append("This file asks players to jump between chapters. It will play straight.")
     }
+    if video.hidesSecondEye {
+      plan.notes.append("This 3D video plays in 2D, because macOS shows only one eye.")
+    }
     if info.extraVideoCount > 0 {
       plan.notes.append("Only the first of \(info.extraVideoCount + 1) videos is kept.")
     }

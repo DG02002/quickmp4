@@ -122,4 +122,14 @@ struct EngineTests {
     #expect(text.contains("title=a\\=b\\;c\\#d\\\\e\n"))
     #expect(text.contains("START=0\nEND=5\n") && text.contains("START=5\nEND=9\n"))
   }
+
+  @Test(arguments: [("block_lr", true), ("mono", false)])
+  func saysWhen3DIsLost(_ mode: String, _ isLost: Bool) async throws {
+    let folder = try TestFolder()
+    let source = folder.file("a.mkv")
+    try await Fixture.make(
+      source, Fixture.video + Fixture.h264 + ["-metadata:s:v:0", "stereo_mode=\(mode)"])
+    let result = try await convert(source)
+    #expect(result.report.notes.contains { $0.contains("3D") } == isLost)
+  }
 }

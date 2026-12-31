@@ -26,6 +26,7 @@ struct VideoStream: Equatable, Sendable {
   var reorderedFrames: Int
   var usesQuarterPixelMotion: Bool
   var isFullRange: Bool
+  var hidesSecondEye: Bool
   var dolbyVisionProfile: Int?
   var dolbyVisionLevel: Int?
   var transfer: String?
@@ -145,6 +146,8 @@ enum Probe {
       reorderedFrames: raw.has_b_frames ?? 0,
       usesQuarterPixelMotion: raw.quarter_sample == "true",
       isFullRange: raw.color_range == "pc",
+      hidesSecondEye: raw.codec_name == "h264"
+        && raw.side_data_list?.contains { $0.type == "frame alternate" } == true,
       dolbyVisionProfile: raw.side_data_list?.compactMap(\.dv_profile).first,
       dolbyVisionLevel: raw.side_data_list?.compactMap(\.dv_level).first,
       transfer: raw.color_transfer, startTime: raw.start_time.flatMap(Double.init),
@@ -188,6 +191,7 @@ private struct RawChapter: Decodable {
 }
 
 private struct RawSideData: Decodable {
+  var type: String?
   var dv_profile: Int?
   var dv_level: Int?
 }
