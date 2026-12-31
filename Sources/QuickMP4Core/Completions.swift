@@ -8,7 +8,7 @@ enum Completions {
       '--overwrite[replace files that already exist]' \\
       '--allow-damaged[save what can be saved from a damaged file]' \\
       '--skip-picture-subtitles[leave picture subtitles out]' \\
-      '(-v --verbose)'{-v,--verbose}'[show every track]' \\
+      '(-v --verbose)'{-v,--verbose}'[show where the log is]' \\
       '--finder[convert in the menu bar]' \\
       '(- *)--install-finder[add QuickMP4 to Finder]' \\
       '(- *)--uninstall-finder[remove QuickMP4 from Finder]' \\

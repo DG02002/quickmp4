@@ -78,10 +78,10 @@ struct ProcessTests {
     let dry = try await Command(["--dry-run", path]).finish()
     #expect(dry.status == 0)
     #expect(try folder.names() == ["a.mkv"])
-    let real = try await Command(["-v", path]).finish()
-    let planned = dry.text.split(separator: "\n").dropFirst()
-    #expect(planned.count >= 3)
-    for line in planned { #expect(real.text.contains(line)) }
+    #expect(dry.text.hasPrefix("a.mkv → a.mp4\n"))
+    #expect(dry.text.split(separator: "\n").count >= 4)
+    let real = try await Command([path]).finish()
+    #expect(real.text.hasPrefix(dry.text + "✓ a.mp4"))
   }
 
   private static func stubbornFFmpeg(

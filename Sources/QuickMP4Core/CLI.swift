@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import Synchronization
 
 struct Arguments: Equatable {
   enum Command: Equatable {
@@ -92,7 +93,7 @@ public enum QuickMP4Command {
           --allow-damaged        Save what can be saved from a damaged file
           --skip-picture-subtitles
                                  Don't read picture subtitles as text
-      -v, --verbose              Show every track
+      -v, --verbose              Show where the log is
 
           --install-finder       Add QuickMP4 to Finder's Quick Actions
           --uninstall-finder     Remove the Quick Action, settings and logs
@@ -206,12 +207,10 @@ private enum DryRun {
       try Task.checkCancellation()
       if index > 0 { terminal.line("") }
       let source = job.source.lastPathComponent
-      let folder = job.destination.deletingLastPathComponent()
-      let isBeside = folder == job.source.deletingLastPathComponent()
-      let target =
-        isBeside ? job.destination.lastPathComponent : job.destination.path(percentEncoded: false)
       switch job.action {
-      case .skip: terminal.line("\(source)\n  Skip, \(target) already exists")
+      case .skip:
+        let target = Summary.target(job.source, job.destination)
+        terminal.line("\(source)\n  Skip, \(target) already exists")
       case .fail(let reason):
         hasFailure = true
         terminal.line("\(source)\n  \(terminal.styled("Can't convert.", .red)) \(reason)")
@@ -219,9 +218,7 @@ private enum DryRun {
         do {
           let plan = try await ConversionPlanner.plan(job.source, to: job.destination, context)
           needed += plan.bytesNeeded
-          let lines = [Summary.method(plan)] + Summary.lines(plan)
-          terminal.line(
-            "\(source) → \(target)\n" + lines.map { "  " + $0 }.joined(separator: "\n"))
+          terminal.line(Summary.text(plan))
         } catch let error as CancellationError {
           throw error
         } catch {
@@ -269,16 +266,13 @@ private struct BatchConversion {
         do {
           let clock = ContinuousClock()
           let start = clock.now
+          let shown = Mutex<ConversionPlan?>(nil)
           let result = try await FileConversion.run(
             job, context,
             onPlan: { plan in
               meter.plan(index, plan)
-              if isVerbose {
-                terminal.line(name)
-                for line in [Summary.method(plan)] + Summary.lines(plan) {
-                  terminal.line("  " + line)
-                }
-              }
+              shown.withLock { $0 = plan }
+              terminal.line((index > 0 ? "\n" : "") + Summary.text(plan))
             }, onProgress: { meter.update(index, $0) })
           saved += 1
           let seconds = (clock.now - start) / .seconds(1)
@@ -286,10 +280,13 @@ private struct BatchConversion {
           terminal.line(
             "\(terminal.styled("✓", .green)) \(job.destination.lastPathComponent)"
               + terminal.styled("  \(method)\(TimeText.elapsed(seconds))", .dim))
-          for track in result.plan.omitted {
+          let plan = shown.withLock { $0 } ?? result.plan
+          for track in result.plan.omitted where !plan.omitted.contains(track) {
             terminal.line("  Left out: \(track.name), \(track.reason)")
           }
-          for note in result.plan.notes { terminal.line("  \(note)") }
+          for note in result.plan.notes where !plan.notes.contains(note) {
+            terminal.line("  \(note)")
+          }
         } catch let error as CancellationError {
           throw error
         } catch {
@@ -305,7 +302,7 @@ private struct BatchConversion {
     if jobs.count > 1 {
       let parts = [(saved, "saved"), (skipped, "skipped"), (failed, "failed")]
       terminal.line(
-        parts.filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: ", "))
+        "\n" + parts.filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: ", "))
     }
     if failed > 0 || isVerbose, let log = context.log.url {
       terminal.line(terminal.styled("Log: \(log.path(percentEncoded: false))", .dim))

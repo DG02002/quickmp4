@@ -1,6 +1,17 @@
 import Foundation
 
 enum Summary {
+  static func text(_ plan: ConversionPlan) -> String {
+    let details = ([method(plan)] + lines(plan)).map { "  " + $0 }
+    let heading = "\(plan.source.lastPathComponent) → \(target(plan.source, plan.destination))"
+    return ([heading] + details).joined(separator: "\n")
+  }
+
+  static func target(_ source: URL, _ destination: URL) -> String {
+    destination.deletingLastPathComponent() == source.deletingLastPathComponent()
+      ? destination.lastPathComponent : destination.path(percentEncoded: false)
+  }
+
   static func method(_ plan: ConversionPlan) -> String {
     let space = plan.bytesNeeded.formatted(.byteCount(style: .file))
     switch plan.engine {

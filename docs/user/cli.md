@@ -2,7 +2,7 @@
 
 `quickmp4 --help` lists every option. This page covers what it leaves out.
 
-- **Try first.** `--dry-run` shows what would happen to each track, and writes nothing.
+- **Try first.** Every conversion starts by showing what happens to each track. `--dry-run` shows the same, and writes nothing.
 - **Save somewhere else.** End a folder with `/`, as in `-o ~/Movies/`. Without it, the name must end in `.mp4`.
 - **Existing files are skipped,** unless you add `--overwrite`.
 - **Logs** are in `~/Library/Logs/QuickMP4`. `--verbose` prints the path.
