@@ -49,7 +49,7 @@ final class MenuContent: NSObject {
 
   func rebuild() {
     menu.removeAllItems()
-    menu.addItem(.sectionHeader(title: "QuickMP4 \(QuickMP4.version)"))
+    menu.addItem(heading("QuickMP4 \(QuickMP4.version)"))
     if queue.isBusy { addProgress() } else { addSummary() }
     addProblems()
     menu.addItem(.separator())
@@ -151,6 +151,18 @@ final class MenuContent: NSObject {
     menu.addItem(.separator())
     for item in items.prefix(12) { menu.addItem(item) }
     if items.count > 12 { menu.addItem(information("and \(items.count - 12) more in the log")) }
+  }
+
+  private func heading(_ title: String) -> NSMenuItem {
+    let label = NSTextField(labelWithString: title)
+    label.font = .boldSystemFont(ofSize: NSFont.menuFont(ofSize: 0).pointSize)
+    label.sizeToFit()
+    let view = NSView(frame: NSRect(x: 0, y: 0, width: label.frame.width + 28, height: 24))
+    label.setFrameOrigin(NSPoint(x: 14, y: (24 - label.frame.height) / 2))
+    view.addSubview(label)
+    let item = information(title)
+    item.view = view
+    return item
   }
 
   private func information(_ title: String, _ subtitle: String? = nil) -> NSMenuItem {

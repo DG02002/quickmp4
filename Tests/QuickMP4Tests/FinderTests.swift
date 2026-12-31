@@ -85,6 +85,17 @@ struct FinderTests {
     #expect(fake.started.withLock { $0 } == ["a.mkv", "b.mkv", "c.mkv", "b.mkv"])
   }
 
+  @Test func headingLooksLikeATitle() throws {
+    let content = content()
+    content.rebuild()
+    let heading = try #require(content.menu.items.first)
+    let label = try #require(heading.view?.subviews.first as? NSTextField)
+    #expect(label.stringValue == "QuickMP4 \(QuickMP4.version)")
+    #expect(label.textColor == .labelColor)
+    #expect(label.font?.fontDescriptor.symbolicTraits.contains(.bold) == true)
+    #expect(!heading.isEnabled)
+  }
+
   @Test func progressGrowsWhileFilesJoin() async throws {
     fake.isPaused.withLock { $0 = true }
     queue.add([job("a")])
