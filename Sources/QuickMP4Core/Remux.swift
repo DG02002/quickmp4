@@ -80,6 +80,13 @@ struct ConversionPlan: Sendable {
   var bytesNeeded = 0
   var notes: [String] = []
 
+  var pictureCount: Int {
+    subtitles.reduce(0) { total, subtitle in
+      guard case .pictures = subtitle.method, let track = matroskaTracks[subtitle.stream.index]
+      else { return total }
+      return total + (matroska?.frames[track.number]?.count ?? 0) / 2
+    }
+  }
 }
 
 enum ConversionPlanner {
@@ -373,7 +380,7 @@ enum Converter {
 
   static func convert(
     _ plan: ConversionPlan, _ context: ConversionContext, onProgress: @escaping ProgressHandler
-  ) async throws -> ConversionReport {
+  ) async throws -> (ConversionPlan, ConversionReport) {
     let folder = plan.destination.deletingLastPathComponent()
     let volume = try POSIX.volume(of: folder.path(percentEncoded: false))
     guard volume.freeBytes > plan.bytesNeeded else {
@@ -427,9 +434,10 @@ enum Converter {
     try POSIX.publish(
       output.path(percentEncoded: false), to: plan.destination.path(percentEncoded: false),
       overwrite: context.options.overwrite)
-    return ConversionReport(
+    let report = ConversionReport(
       destination: plan.destination, engine: plan.engine, bytesWritten: bytesWritten,
       notes: plan.notes)
+    return (plan, report)
   }
 
   private static func prepareSubtitles(

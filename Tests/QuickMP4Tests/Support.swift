@@ -64,9 +64,9 @@ func convert(
     tools: try Tools.locate(), options: options, log: RunLog(disabled: ()))
   let destination = source.deletingPathExtension().appendingPathExtension("out.mp4")
   let plan = try await ConversionPlanner.plan(source, to: destination, context)
-  let report = try await Converter.convert(plan, context) { _ in }
+  let (finished, report) = try await Converter.convert(plan, context) { _ in }
   let moov = try #require(try MP4Finalizer.readIndex(ReadableFile(destination)))
-  return Converted(url: destination, plan: plan, report: report, moov: moov)
+  return Converted(url: destination, plan: finished, report: report, moov: moov)
 }
 
 struct Decoded {

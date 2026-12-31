@@ -151,6 +151,10 @@ enum POSIX {
     return QuickMP4Error("\(name) appeared while converting, so it was left alone.")
   }
 
+  static func removeEmptyFolder(_ path: String) {
+    _ = unsafe rmdir(path)
+  }
+
   static func processExists(_ identifier: Int32) -> Bool {
     kill(identifier, 0) == 0 || errno == EPERM
   }
