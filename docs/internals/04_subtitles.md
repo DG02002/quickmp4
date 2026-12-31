@@ -13,20 +13,8 @@ The [user guide](../user/subtitles.md) lists formats, languages and accuracy.
 
 ## Languages
 
-```mermaid
-flowchart TD
-    track([Picture subtitles]) --> tag{Is there a language tag?}
-    tag -- Yes --> model{Does Vision have a model?}
-    model -- Yes --> read[Read with that model]
-    model -- "No, but a close one" --> borrow[Borrow it and check the alphabet]
-    model -- No --> out([Leave out and say so])
-    tag -- No --> detect[Read and detect the language]
-    detect --> sure{Sure enough?}
-    sure -- Yes --> text([Save as text])
-    sure -- No --> out
-    read --> text
-    borrow --> text
-```
+- **With a language tag,** the track is read with that language's Vision model. If there is none, a close one is borrowed and the letters are checked against the real alphabet. If nothing is close, the track is left out.
+- **Without a tag,** the language is detected while reading. The track is left out if Vision isn't sure enough.
 
 `PictureLanguage` borrows these:
 
