@@ -91,7 +91,7 @@ public enum QuickMP4Command {
           --overwrite            Replace files that already exist
           --allow-damaged        Save what can be saved from a damaged file
           --skip-picture-subtitles
-                                 Don't read picture subtitles (PGS) as text
+                                 Don't read picture subtitles as text
       -v, --verbose              Show every track
 
           --install-finder       Add QuickMP4 to Finder's Quick Actions
