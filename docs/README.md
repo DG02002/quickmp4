@@ -9,6 +9,7 @@ New here? Start with the [README](../README.md#install).
 - [Subtitles](user/subtitles.md): formats, languages and accuracy
 - [What Apple's players can play](user/playback.md): containers, video, sound and subtitles
 - [FAQ and known limits](user/faq.md)
+- [Real playback on a Mac](user/players.md): what is possible, player by player
 
 ## Working on QuickMP4
 
