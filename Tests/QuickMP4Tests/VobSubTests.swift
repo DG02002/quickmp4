@@ -48,7 +48,8 @@ struct VobSubTests {
     return (packets, try SubtitleReader.settings(track))
   }
 
-  @Test(arguments: [false, true]) func turnsPicturesIntoText(_ usesOnlyFFmpeg: Bool) async throws {
+  @Test(.enabled(if: Fixture.isRealMac), arguments: [false, true])
+  func turnsPicturesIntoText(_ usesOnlyFFmpeg: Bool) async throws {
     let folder = try TestFolder()
     let source = try await Self.makeSource(folder, "a.mkv")
     var options = ConversionOptions()
@@ -64,7 +65,7 @@ struct VobSubTests {
     #expect(found[4].hasPrefix(SubtitleTimeline.timestamp(1000)))
   }
 
-  @Test func readsDVDFilesThatHaveNoColors() async throws {
+  @Test(.enabled(if: Fixture.isRealMac)) func readsDVDFilesThatHaveNoColors() async throws {
     let folder = try TestFolder()
     let result = try await convert(try await Self.makeSource(folder, "a.vob"))
     let found = try await Self.text(result.url)

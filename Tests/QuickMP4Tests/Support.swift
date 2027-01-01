@@ -34,8 +34,16 @@ enum Fixture {
     return ["-f", "lavfi", "-i", "aevalsrc=\(sources):c=\(layout):s=48000:d=2"]
   }
 
+  static let isRealMac: Bool = {
+    var isVirtual: Int32 = 0
+    var size = MemoryLayout<Int32>.size
+    let status = unsafe sysctlbyname("kern.hv_vmm_present", &isVirtual, &size, nil, 0)
+    return status != 0 || isVirtual == 0
+  }()
+
   static func canPlay(_ codecs: [String]) -> Bool {
-    !codecs.contains("libsvtav1") || VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1)
+    !codecs.contains("libsvtav1")
+      || isRealMac && VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1)
   }
 
   static func make(_ url: URL, _ arguments: [String]) async throws {

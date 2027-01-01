@@ -248,7 +248,7 @@ struct PictureTests {
     #expect(!PictureLanguage.automatic.canTrust(good, detected: "sk"))
   }
 
-  @Test func turnsPicturesIntoText() async throws {
+  @Test(.enabled(if: Fixture.isRealMac)) func turnsPicturesIntoText() async throws {
     let folder = try TestFolder()
     var builder = PGSBuilder()
     let lines = ["Where are you going?", "I'll be back tomorrow.", "..."]

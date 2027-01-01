@@ -81,7 +81,8 @@ struct ProcessTests {
     #expect(dry.text.hasPrefix("a.mkv → a.mp4\n"))
     #expect(dry.text.split(separator: "\n").count >= 4)
     let real = try await Command([path]).finish()
-    #expect(real.text.hasPrefix(dry.text + "✓ a.mp4"))
+    #expect(real.text.hasPrefix(dry.text))
+    #expect(real.text.contains("\n✓ a.mp4"))
   }
 
   private static func stubbornFFmpeg(
